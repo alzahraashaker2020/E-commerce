@@ -1,0 +1,26 @@
+<div class="order-tools"><a routerLink="/merchant/orders">← {{ 'Back to orders' | t }}</a><button class="btn btn-outline" (click)="load()" [disabled]="loading">{{ 'Refresh' | t }}</button><button class="btn btn-primary" (click)="print()" [disabled]="!order || loading">{{ 'Print packing summary' | t }}</button></div>
+<p *ngIf="loading" role="status">{{ 'Loading…' | t }}</p>
+<p *ngIf="error" role="alert" class="alert alert-error">{{ error | t }}</p>
+<article class="order-document" *ngIf="order as o">
+  <header class="order-heading"><div><span class="eyebrow">{{ 'Order details' | t }}</span><h1>{{ o.orderNumber }}</h1><p>{{ o.placedAt | localDate:'medium' }}</p></div><div><span class="badge">{{ o.status | t }}</span><p>{{ o.paymentMethod | t }} · {{ o.paymentStatus | t }}</p></div></header>
+  <div class="order-grid">
+    <section class="card"><h2>{{ 'Customer' | t }}</h2><p>{{ o.customerName || '—' }}</p><p class="contact" dir="auto">{{ o.email || '—' }}</p><p dir="auto">{{ o.contactPhone || '—' }}</p></section>
+    <section class="card"><h2>{{ 'Shipping address' | t }}</h2><p>{{ o.addressLine1 }}</p><p *ngIf="o.addressLine2">{{ o.addressLine2 }}</p><p>{{ o.city }} · {{ o.stateRegion }} · {{ o.postalCode }}</p><p>{{ o.country }}</p></section>
+  </div>
+  <section class="card"><h2>{{ 'Order items' | t }}</h2><p class="muted image-note">{{ 'Names, sizes, colors and prices reflect the order. Images show the current catalog.' | t }}</p>
+    <div class="order-line" *ngFor="let item of o.items">
+      <img *ngIf="item.imageUrl; else noImage" [src]="item.imageUrl | imageUrl" [alt]="item.name" (error)="item.imageUrl=null" />
+      <ng-template #noImage><span class="no-image">{{ 'No image' | t }}</span></ng-template>
+      <div class="line-description"><h3>{{ item.name }}</h3><p *ngIf="item.size">{{ 'Size' | t }}: {{ item.size }}</p><p *ngIf="item.color">{{ 'Color' | t }}: {{ item.color }}</p></div>
+      <div class="line-money"><p>{{ 'Quantity' | t }}: <strong>{{ item.quantity }}</strong></p><p>{{ item.unitPrice | storeCurrency:o.currencyCode }} × {{ item.quantity }}</p><strong>{{ item.lineTotal | storeCurrency:o.currencyCode }}</strong></div>
+    </div>
+  </section>
+  <div class="order-grid">
+    <section class="card totals"><h2>{{ 'Order summary' | t }}</h2><dl><dt>{{ 'Subtotal' | t }}</dt><dd>{{ o.subtotal | storeCurrency:o.currencyCode }}</dd><dt>{{ 'Discount' | t }}</dt><dd>− {{ o.discountTotal | storeCurrency:o.currencyCode }}</dd><dt>{{ 'Shipping' | t }}</dt><dd>{{ o.shippingTotal | storeCurrency:o.currencyCode }}</dd><dt>{{ 'Tax' | t }}</dt><dd>{{ o.tax | storeCurrency:o.currencyCode }}</dd><dt class="grand">{{ 'Total' | t }}</dt><dd class="grand">{{ o.total | storeCurrency:o.currencyCode }}</dd></dl></section>
+    <section class="card status-control" *ngIf="access.can('orders.manage')"><h2>{{ 'Update status' | t }}</h2><label for="order-status">{{ 'Status' | t }}</label><select id="order-status" [ngModel]="o.statusId" (ngModelChange)="changeStatus($event)" [disabled]="saving || loading"><ng-container *ngFor="let s of statuses"><option *ngIf="s.isActive || s.id===o.statusId" [ngValue]="s.id" [disabled]="!s.isActive">{{ s.name | t }}</option></ng-container></select><p *ngIf="saving" role="status">{{ 'Saving…' | t }}</p></section>
+  </div>
+  <app-order-shipping *ngIf="access.can('shipping.view') || access.can('finance.view')" [orderId]="o.id" [currency]="o.currencyCode" [orderStatus]="o.status"></app-order-shipping>
+  <app-order-dispatch *ngIf="access.can('shipping.manage')" [orderId]="o.id" [currency]="o.currencyCode" [orderStatus]="o.status"></app-order-dispatch>
+  <section class="card history"><h2>{{ 'Status history' | t }}</h2><p>{{ 'Order placed' | t }} · {{ o.placedAt | localDate:'medium' }}</p><p class="muted">{{ 'Status changes are recorded from the introduction of this feature. Earlier transitions are unavailable.' | t }}</p><ol><li *ngFor="let event of o.history"><strong>{{ event.fromStatus | t }} → {{ event.toStatus | t }}</strong><br><time>{{ event.changedAtUtc | localDate:'medium' }}</time></li></ol></section>
+  <footer class="packing-footer">{{ 'Packing summary — not a tax invoice.' | t }}</footer>
+</article>

@@ -30,6 +30,8 @@ export class ProductDetailComponent implements OnInit {
   imageIndex = 0;
   quantity = 1;
   added = false;
+  editingCart = false;
+  private originalVariantId: number | null = null;
   loading = false;
   error: string | null = null;
 
@@ -61,6 +63,16 @@ export class ProductDetailComponent implements OnInit {
         // Default to the first variant when the product has variants.
         this.selectedVariant = p.variants.find(v => v.isActive && v.stockQuantity > 0)
           ?? p.variants.find(v => v.isActive) ?? null;
+        const editVariant = this.route.snapshot.queryParamMap.get('cartVariant');
+        if (editVariant !== null) {
+          this.originalVariantId = editVariant === 'none' ? null : Number(editVariant);
+          const line = this.cart.getLines().find(l => l.productId === p.id && (l.variantId ?? null) === this.originalVariantId);
+          if (line) {
+            this.editingCart = true;
+            this.quantity = line.quantity;
+            this.selectedVariant = p.variants.find(v => v.id === this.originalVariantId && v.isActive) ?? this.selectedVariant;
+          }
+        }
         this.loading = false;
       },
       error: () => {
@@ -151,7 +163,7 @@ export class ProductDetailComponent implements OnInit {
     if (!v.isActive) return;
     this.selectedVariant = v;
     this.imageIndex = 0;
-    this.quantity = 1;
+    if (!this.editingCart) this.quantity = 1;
   }
 
   get availableQuantity(): number {
@@ -163,7 +175,14 @@ export class ProductDetailComponent implements OnInit {
     if (!this.product || !this.inStock || this.quantity > this.availableQuantity) {
       return;
     }
-    this.cart.add(this.product.id, this.quantity, this.selectedVariant?.id ?? null);
+    const variantId = this.product.hasVariants ? this.selectedVariant?.id ?? null : null;
+    if (this.product.hasVariants && !variantId) return;
+    if (this.editingCart) this.cart.remove(this.product.id, this.originalVariantId);
+    this.cart.add(this.product.id, this.quantity, variantId);
+    if (this.editingCart) {
+      this.router.navigate(['/cart']);
+      return;
+    }
     this.added = true;
     setTimeout(() => (this.added = false), 2000);
   }

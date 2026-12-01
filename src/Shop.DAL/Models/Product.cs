@@ -24,6 +24,10 @@ public class Product
 
     /// <summary>Base price used when a product has no variant-level price.</summary>
     public decimal BasePrice { get; set; }
+    /// <summary>Private manually configured acquisition cost; null means unknown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public decimal? UnitCost { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? CostCurrencyCode { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public int CostVersion { get; set; }
 
     /// <summary>Foreign key to the owning <see cref="Category"/>.</summary>
     public int CategoryId { get; set; }

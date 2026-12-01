@@ -21,6 +21,7 @@ import { RuntimeService } from '../../core/services/runtime.service';
         <a class="btn btn-primary" routerLink="/merchant/login">{{ 'Merchant sign in' | t }}</a>
         <a routerLink="/merchant/register">{{ 'Submit merchant application' | t }}</a>
       </article>
+      <article class="card" *ngIf="runtime.saasEnabled"><h2>{{'Carrier account'|t}}</h2><p>{{'Discover shipping opportunities and manage deliveries for multiple merchants.'|t}}</p><a class="btn btn-primary" routerLink="/carrier/login">{{'Carrier sign in'|t}}</a><span>{{'Your account is created and activated by platform administration.'|t}}</span></article>
     </section>
     <ng-template #setup><article class="card setup">
       <h2>{{ (runtime.saasEnabled ? 'A separate store for every merchant' : 'Store owner access') | t }}</h2>

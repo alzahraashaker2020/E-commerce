@@ -99,10 +99,10 @@ Run("fresh database and repeat startup", () =>
     using var db = Open(path);
     int products = db.Products.Count();
     SqliteSchemaUpgrade.Apply(db, newlyCreated: true);
-    Expect(Version(db) == 9, "Fresh schema version");
+    Expect(Version(db) == SqliteSchemaUpgrade.LatestVersion, "Fresh schema version");
     SqliteSchemaUpgrade.Apply(db);
     Expect(db.Products.Count() == products, "Repeat startup preserves products");
-    Expect(Scalar(path, "SELECT COUNT(*) FROM __ShopSchemaVersions") == 9, "Versions recorded once");
+    Expect(Scalar(path, "SELECT COUNT(*) FROM __ShopSchemaVersions") == SqliteSchemaUpgrade.LatestVersion, "Versions recorded once");
     Expect(!Directory.Exists(Path.Combine(root, "backups")), "No backup for a fresh/already current schema");
 });
 Run("existing database is backed up and user configuration preserved", () =>
@@ -114,7 +114,7 @@ Run("existing database is backed up and user configuration preserved", () =>
     db.SaveChanges();
     int products = db.Products.Count(); int orders = db.Orders.Count();
     SqliteSchemaUpgrade.Apply(db);
-    Expect(Version(db) == 9, "Existing database version");
+    Expect(Version(db) == SqliteSchemaUpgrade.LatestVersion, "Existing database version");
     Expect(db.Products.Count() == products && db.Orders.Count() == orders, "Rows preserved");
     Expect(db.Currencies.Any(c => c.Code == "EUR"), "Existing custom currency adopted");
     Expect(db.OrderStatusDefinitions.Single(s => s.IsDefault).Name == "Waiting for approval", "Customized status preserved");
@@ -128,7 +128,7 @@ Run("existing database is backed up and user configuration preserved", () =>
     File.Copy(backups[0], restoredPath);
     using var restored = Open(restoredPath);
     SqliteSchemaUpgrade.Apply(restored);
-    Expect(restored.Orders.Count() == orders && Version(restored) == 9, "Backup can be restored and upgraded");
+    Expect(restored.Orders.Count() == orders && Version(restored) == SqliteSchemaUpgrade.LatestVersion, "Backup can be restored and upgraded");
     Expect(restored.StoreSettings.Single().CurrencyCode == "EUR", "Restore retains merchant settings");
 });
 Run("missing additive columns upgrade without losing existing stock or image", () =>
@@ -143,7 +143,42 @@ Run("missing additive columns upgrade without losing existing stock or image", (
     SqliteSchemaUpgrade.Apply(db);
     var upgraded = db.ProductVariants.Single(v => v.Id == id);
     Expect(upgraded.StockQuantity == stock && upgraded.ImageUrl == "/uploads/legacy.png", "Existing values survive additive upgrade");
-    Expect(upgraded.ImageUrls.Count == 0 && Version(db) == 9, "New gallery and schema marker initialized");
+    Expect(upgraded.ImageUrls.Count == 0 && Version(db) == SqliteSchemaUpgrade.LatestVersion, "New gallery and schema marker initialized");
+});
+Run("cost columns upgrade as unknown and preserve stock and old orders", () =>
+{
+    var path=Create("cost-additive");using var db=Open(path);
+    int products=db.Products.Count(),orders=db.Orders.Count(),stock=db.Products.Sum(p=>p.StockQuantity);
+    foreach(var table in new[]{"Products","ProductVariants"})
+        foreach(var column in new[]{"UnitCost","CostCurrencyCode","CostVersion"})db.Database.ExecuteSqlRaw($"ALTER TABLE {table} DROP COLUMN {column}");
+    foreach(var column in new[]{"UnitCostSnapshot","CostCurrencySnapshot","CostCapturedAtUtc"})db.Database.ExecuteSqlRaw($"ALTER TABLE OrderItems DROP COLUMN {column}");
+    SqliteSchemaUpgrade.Apply(db);
+    Expect(db.Products.Count()==products&&db.Orders.Count()==orders&&db.Products.Sum(p=>p.StockQuantity)==stock,"Cost upgrade preserves catalog, orders and stock");
+    Expect(db.Products.All(p=>p.UnitCost==null&&p.CostCurrencyCode==null&&p.CostVersion==0)&&db.ProductVariants.All(v=>v.UnitCost==null&&v.CostVersion==0),"Legacy catalog costs remain unknown");
+    Expect(db.OrderItems.All(i=>i.UnitCostSnapshot==null&&i.CostCapturedAtUtc==null),"Old sales are never backfilled with current costs");
+});
+Run("import receipts are additive and retained across startup", () =>
+{
+    var path=Create("import-receipts");using var db=Open(path);int products=db.Products.Count();
+    SqliteSchemaUpgrade.Apply(db,true);
+    db.Database.ExecuteSqlRaw("INSERT INTO CatalogImportReceipts (Id,RequestHash,ResultJson,CreatedAtUtc) VALUES ('test-receipt','hash',{0},'2026-11-17')","{}");
+    SqliteSchemaUpgrade.Apply(db);
+    Expect(Scalar(path,"SELECT COUNT(*) FROM CatalogImportReceipts")==1,"Replay receipts survive restart");
+    Expect(db.Products.Count()==products,"Import schema upgrade does not create products");
+});
+Run("customer notes upgrade preserves account data and notes across restart", () =>
+{
+    var path=Create("customer-notes");using var db=Open(path);var customer=db.Customers.First();string email=customer.Email;int count=db.Customers.Count();
+    db.Database.ExecuteSqlRaw("DROP TABLE CustomerNotes");SqliteSchemaUpgrade.Apply(db,true);
+    db.CustomerNotes.Add(new Shop.DAL.Models.CustomerNote{Id=Guid.NewGuid().ToString(),CustomerId=customer.Id,Text="متابعة داخلية",ActorId="test",ActorName="Test",CreatedAtUtc=DateTime.UtcNow});db.SaveChanges();
+    SqliteSchemaUpgrade.Apply(db);Expect(db.CustomerNotes.Count()==1,"Notes persist across restart");
+    Expect(db.Customers.Count()==count&&db.Customers.First(c=>c.Id==customer.Id).Email==email,"Notes upgrade preserves customer accounts");
+});
+Run("marketing workspace upgrade preserves accounts and saved drafts", () =>
+{
+ var path=Create("marketing-workspace");using var db=Open(path);int customers=db.Customers.Count();SqliteSchemaUpgrade.Apply(db,true);
+ db.Database.ExecuteSqlRaw("INSERT INTO MarketingWorkspace (Id,Version,Document) VALUES (1,1,{0})","{\"campaigns\":[],\"suppressions\":[]}");SqliteSchemaUpgrade.Apply(db);
+ Expect(Scalar(path,"SELECT COUNT(*) FROM MarketingWorkspace")==1,"Marketing drafts survive startup");Expect(db.Customers.Count()==customers,"Marketing schema does not change customer accounts");
 });
 Run("a failed upgrade rolls back schema and history", () =>
 {
@@ -161,10 +196,10 @@ Run("future versions are rejected without modifying the database", () =>
 {
     var path = Create("future");
     using var db = Open(path); SqliteSchemaUpgrade.Apply(db, true);
-    db.Database.ExecuteSqlRaw("INSERT INTO __ShopSchemaVersions VALUES (10, 'future')");
+    db.Database.ExecuteSqlRaw("INSERT INTO __ShopSchemaVersions VALUES ({0}, 'future')", SqliteSchemaUpgrade.LatestVersion + 1);
     bool failed = false;
     try { SqliteSchemaUpgrade.Apply(db); } catch (InvalidOperationException) { failed = true; }
-    Expect(failed && Version(db) == 10, "Newer schema remains intact");
+    Expect(failed && Version(db) == SqliteSchemaUpgrade.LatestVersion + 1, "Newer schema remains intact");
 });
 Run("unsupported legacy catalog is rejected without resetting data", () =>
 {
@@ -193,6 +228,6 @@ Run("concurrent startup records upgrades once", () =>
         using var db = Open(path); SqliteSchemaUpgrade.Apply(db);
     })).ToArray());
     using var verify = Open(path);
-    Expect(Version(verify) == 9 && Scalar(path, "SELECT COUNT(*) FROM __ShopSchemaVersions") == 9, "Concurrent startup did not duplicate schema history");
+    Expect(Version(verify) == SqliteSchemaUpgrade.LatestVersion && Scalar(path, "SELECT COUNT(*) FROM __ShopSchemaVersions") == SqliteSchemaUpgrade.LatestVersion, "Concurrent startup did not duplicate schema history");
 });
 Console.WriteLine($"PASS: {checks} database schema assertions. Isolated files: {root}");

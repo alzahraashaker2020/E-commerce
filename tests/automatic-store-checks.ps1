@@ -1,0 +1,25 @@
+. (Join-Path $PSScriptRoot 'merchant-entry-checks.ps1')
+$options=Request GET '/api/platform/onboarding/options' $platformToken;ExpectStatus $options 200 'Read admin-only provisioning mode';$automatic=($options.Content|ConvertFrom-Json).data.automaticStorage
+ExpectStatus (Request GET '/api/platform/onboarding/options') 401 'Anonymous cannot read admin provisioning options'
+if(!$automatic){ExpectStatus (Request POST '/api/platform/stores' $platformToken @{name='No configured storage';host='no-storage.localhost';ownerUsername='owner';ownerEmail='owner@example.invalid';ownerPassword='Owner-Test-12345'}) 400 'Separate layout still requires explicit server storage';return}
+$planResponse=Request POST '/api/platform/plans' $platformToken @{name='Automatic storage fixture';priceMinor=0;currency='EGP';periodMonths=1;trialDays=14;maxProducts=50;isActive=$true;allowMerchantApplications=$true;features=@('Discounts','Newsletter')};ExpectStatus $planResponse 200 'Create isolated automatic-provisioning plan';$plan=($planResponse.Content|ConvertFrom-Json).data
+$application=Request POST '/api/platform/onboarding/applications' '' @{fullName='Automatic merchant';email='auto-merchant@example.invalid';phone='01000000000';username='auto-merchant';password='Automatic-Merchant-12345';storeName='Automatic fixture store';businessCategory='Clothing';businessDescription='Isolated approval fixture';businessMode='Catalog';planId=$plan.id;planVersion=$plan.version;acceptTerms=$true};ExpectStatus $application 200 'Register isolated automatic merchant';$app=($application.Content|ConvertFrom-Json).data
+$apps=Request GET '/api/platform/onboarding/applications' $platformToken;ExpectStatus $apps 200 'Load approval version';$row=@(($apps.Content|ConvertFrom-Json).data|Where-Object id -eq $app.id)[0]
+$payload=@{version=$row.version;host='automatic.localhost'}
+$approvalPath="/api/platform/onboarding/applications/"+$app.id+'/approve';$approvalJson=$payload|ConvertTo-Json -Compress
+$races=1..2|ForEach-Object -Parallel {$r=Invoke-WebRequest -Uri ($using:base+$using:approvalPath) -Method POST -Headers @{Authorization='Bearer '+$using:platformToken;Host='platform.localhost'} -ContentType application/json -Body $using:approvalJson -SkipHttpErrorCheck -TimeoutSec 90;[pscustomobject]@{StatusCode=[int]$r.StatusCode;Content=$r.Content}} -ThrottleLimit 2
+AssertValue (@($races|Where-Object StatusCode -eq 200).Count -eq 1 -and @($races|Where-Object StatusCode -eq 409).Count -eq 1) 'Concurrent approval has exactly one winner'
+$approve=@($races|Where-Object StatusCode -eq 200)[0];ExpectStatus $approve 200 'Approve merchant without connection reference or config edit';$store=($approve.Content|ConvertFrom-Json).data
+AssertValue ($store.state -eq 'Active') 'Automatic store activates only after successful schema initialization'
+ExpectStatus (Request POST ("/api/platform/onboarding/applications/"+$app.id+'/approve') $platformToken $payload) 409 'Approval replay cannot create a second store or trial'
+$token=(StoreJson 'automatic.localhost' POST '/api/merchant/auth/login' '' @{username='auto-merchant';password='Automatic-Merchant-12345'}).token
+$session=StoreJson 'automatic.localhost' GET '/api/merchant/session' $token;AssertValue ($session.isOwner) 'Approved application password works on generated tenant'
+$products=StoreJson 'automatic.localhost' GET '/api/merchant/products' $token;AssertValue (@($products).Count -eq 0) 'New automatic tenant starts without demo products'
+$content=StoreJson 'automatic.localhost' GET '/api/merchant/storefront' $token;AssertValue ($content.brandName -eq 'Automatic fixture store' -and $content.businessMode -eq 'Catalog') 'Automatic initialization preserves merchant business selection'
+$null=StoreJson 'beta.localhost' GET '/api/merchant/products' $token $null 401
+$sub=StoreJson 'automatic.localhost' GET '/api/merchant/subscription' $token;AssertValue ($sub.subscription.isTrial -and $sub.subscription.maxProducts -eq 50) 'Exactly one subscription snapshot activates after approval'
+$direct=Request POST '/api/platform/stores' $platformToken @{name='Direct automatic fixture';host='direct-auto.localhost';ownerUsername='direct-owner';ownerEmail='direct@example.invalid';ownerPassword='Direct-Owner-12345'};ExpectStatus $direct 200 'Manual admin store creation also supports automatic storage'
+ExpectStatus (Request POST '/api/platform/stores' $platformToken @{name='Duplicate automatic fixture';host='direct-auto.localhost';ownerUsername='direct-owner';ownerEmail='direct@example.invalid';ownerPassword='Direct-Owner-12345'}) 409 'Duplicate host cannot allocate another ready store'
+$backup=Request POST ("/api/platform/operations/backups/"+$store.id) $platformToken;ExpectStatus $backup 200 'Automatic reference resolves for backup without configuration entry';$id=($backup.Content|ConvertFrom-Json).data.id
+ExpectStatus (Request POST ("/api/platform/operations/backups/"+$id+'/verify') $platformToken) 200 'Generated-schema backup restores and verifies'
+Write-Host 'Automatic storage: no config edit/reference, fresh scoped schema, credentials, replay/host isolation, subscription and backup passed.'

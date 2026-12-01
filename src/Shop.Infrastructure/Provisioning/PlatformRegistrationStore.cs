@@ -32,6 +32,11 @@ public sealed class PlatformRegistrationStore : IPlatformRegistrationStore, IAsy
     }
     public async Task<ProvisioningOutcome?> ValidateAsync(ProvisioningRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request.ConnectionKey) && StoreConnections.AutomaticStorage(_config))
+        {
+            var id = _application is not null ? Guid.Parse(_application.Id) : Guid.NewGuid();
+            request.ConnectionKey = StoreConnections.AutomaticReference(id);
+        }
         _host = request.Host.Trim().ToLowerInvariant();
         if (_host == (_config["Platform:PublicHost"] ?? "platform.localhost").ToLowerInvariant()) return new(ProvisioningOutcomeKind.Invalid, "The platform hostname is reserved.");
         if (Uri.CheckHostName(_host) != UriHostNameType.Dns || _host.Contains('/') || _host.Contains(':') ||
@@ -44,7 +49,7 @@ public sealed class PlatformRegistrationStore : IPlatformRegistrationStore, IAsy
         catch (InvalidOperationException) { return new(ProvisioningOutcomeKind.Invalid, "Database reference must be configured on the server first."); }
         foreach (var key in await _platform.Stores.Select(s => s.ConnectionKey).ToListAsync())
             if (StoreConnections.DatabaseIdentity(_config, key) == _identity)
-                return new(ProvisioningOutcomeKind.Conflict, "Each store must have a separate database.");
+                return new(ProvisioningOutcomeKind.Conflict, "Each store must have its own isolated storage.");
         // Provision only a new database; never clean or adopt an existing merchant database.
         var options = new DbContextOptionsBuilder<ShopContext>();
         StoreConnections.Configure(options, _config, request.ConnectionKey);

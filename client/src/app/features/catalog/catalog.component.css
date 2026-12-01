@@ -196,3 +196,7 @@
   .grid { grid-template-columns: 1fr; }
   .hero-title { font-size: 1.8rem; }
 }
+
+.hero.has-custom::before{display:none}.hero-custom{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.7)}.classic-featured{margin-block:35px}.classic-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 48px)/4);gap:16px;overflow:auto;padding-bottom:15px}.classic-extra-banner{display:flex;align-items:center;gap:25px;border-radius:var(--store-radius,14px);overflow:hidden;margin-block:28px;text-decoration:none}.classic-extra-banner img{width:45%;height:240px;object-fit:cover}.classic-extra-banner>div{padding:20px}.classic-benefits{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:18px;padding:25px;border:1px solid var(--border);border-radius:14px;margin-block:25px}.classic-benefits p{font-size:13px}@media(max-width:650px){.classic-shelf{grid-auto-columns:calc((100% - 12px)/2);gap:12px}.classic-extra-banner{flex-direction:column}.classic-extra-banner img{width:100%;height:180px}}
+
+.hero.has-managed .hero-title,.hero.has-managed .hero-sub,.hero.has-managed .hero-eyebrow{color:inherit}

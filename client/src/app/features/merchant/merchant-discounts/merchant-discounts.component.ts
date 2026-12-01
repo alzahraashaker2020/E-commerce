@@ -1,3 +1,4 @@
+import { PromotionToolsComponent } from '../promotion-tools.component';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -12,7 +13,7 @@ import { StoreCurrencyPipe } from '../../../core/pipes/store-currency.pipe';
 @Component({
   selector: 'app-merchant-discounts',
   standalone: true,
-  imports: [TranslatePipe,CommonModule, FormsModule, StoreCurrencyPipe],
+  imports: [PromotionToolsComponent,TranslatePipe,CommonModule, FormsModule, StoreCurrencyPipe],
   templateUrl: './merchant-discounts.component.html',
   styleUrl: './merchant-discounts.component.css'
 })
@@ -51,7 +52,8 @@ export class MerchantDiscountsComponent implements OnInit {
   /** Creates a discount; surfaces the 409 duplicate-code message when relevant. */
   create(): void {
     this.error = null;
-    this.merchant.createDiscount(this.form).subscribe({
+    const payload={...this.form,startsAt:this.form.startsAt?new Date(this.form.startsAt).toISOString():null,endsAt:this.form.endsAt?new Date(this.form.endsAt).toISOString():null};
+    this.merchant.createDiscount(payload).subscribe({
       next: res => {
         if (res.success) {
           this.form = this.blankForm();

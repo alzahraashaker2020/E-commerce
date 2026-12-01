@@ -89,8 +89,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy(AngularCorsPolicy, policy =>
         policy.SetIsOriginAllowed(origin =>
             (config.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>()).Contains(origin, StringComparer.OrdinalIgnoreCase) ||
-            (builder.Environment.IsDevelopment() && Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.Scheme == "http" && uri.Port == 4200 &&
-                (uri.Host == "localhost" || uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))))
+            Shop.Api.Security.DevelopmentUiOrigin.Allows(origin, builder.Environment.IsDevelopment()))
             .AllowAnyHeader()
             .WithExposedHeaders("X-Checkout-Outcome")
             .AllowAnyMethod());
@@ -100,7 +99,7 @@ builder.Services.AddCors(options =>
 // AddJsonOptions registers a JsonStringEnumConverter so System.Text.Json binds
 // enum request fields (e.g. PaymentMethod) from their string names ("Cash"/"Card")
 // — matching what the Angular client sends — and serializes enums back as strings.
-builder.Services.AddControllers()
+builder.Services.AddControllers(o => o.Filters.AddService<Shop.Api.Security.MerchantPermissionFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 // [ApiController] model-state validation failures default to a ProblemDetails body
@@ -168,6 +167,7 @@ using (var scope = app.Services.CreateScope())
     var platform = scope.ServiceProvider.GetRequiredService<PlatformContext>();
     bool platformCreated = platform.Database.EnsureCreated();
     if (platform.Database.IsSqlServer()) PlatformDatabase.Initialize(platform, platformCreated);
+    CarrierRegistrySchema.Apply(platform);
     SubscriptionSchema.Apply(platform, deployment.SaasEnabled);
     scope.ServiceProvider.GetRequiredService<Shop.Api.Operations.OperationJournal>().InitializeAsync().GetAwaiter().GetResult();
     // Additive registry upgrade for the first local registry version; never recreate it.
@@ -263,5 +263,22 @@ app.UseMiddleware<Shop.Api.Operations.OperationJournalMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
+
+// Optional same-origin Angular hosting for a standalone installation. Existing API
+// deployments retain their current routing; unknown API/upload URLs stay 404.
+if (!deployment.SaasEnabled && config.GetValue<bool>("Deployment:ServeSpa"))
+{
+    app.MapFallback(async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/uploads") ||
+            Path.HasExtension(context.Request.Path.Value) || !HttpMethods.IsGet(context.Request.Method))
+        { context.Response.StatusCode = 404; return; }
+        string index = Path.Combine(app.Environment.WebRootPath, "index.html");
+        if (!File.Exists(index)) { context.Response.StatusCode = 404; return; }
+        context.Response.ContentType = "text/html; charset=utf-8";
+        context.Response.Headers["Cache-Control"] = "no-cache";
+        await context.Response.SendFileAsync(index);
+    });
+}
 
 app.Run();

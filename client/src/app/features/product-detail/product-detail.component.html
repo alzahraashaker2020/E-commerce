@@ -64,7 +64,7 @@
           <span>{{ (quantity) | t }}</span>
           <button (click)="quantity = quantity + 1" [disabled]="quantity >= availableQuantity">+</button>
         </div>
-        <button class="btn btn-primary" [disabled]="!inStock || quantity > availableQuantity" (click)="addToCart()">{{ 'Add to cart' | t }}</button>
+        <button class="btn btn-primary" [disabled]="!inStock || quantity > availableQuantity" (click)="addToCart()">{{ (editingCart ? 'Update cart' : 'Add to cart') | t }}</button>
       </div>
 
       <p *ngIf="!runtime.commerceEnabled">{{ 'Display catalog · Online purchasing is unavailable.' | t }}</p>

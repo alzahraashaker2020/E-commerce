@@ -24,6 +24,10 @@ public class ProductVariant
 
     /// <summary>Selling price of this variant.</summary>
     public decimal Price { get; set; }
+    /// <summary>Independent variant cost; no implicit fallback to parent product cost.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public decimal? UnitCost { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? CostCurrencyCode { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public int CostVersion { get; set; }
 
     /// <summary>Units currently available for this variant.</summary>
     public int StockQuantity { get; set; }

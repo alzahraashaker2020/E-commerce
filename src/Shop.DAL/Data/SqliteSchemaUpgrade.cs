@@ -11,7 +11,7 @@ namespace Shop.DAL.Data;
 public static class SqliteSchemaUpgrade
 {
     /// <summary>Latest SQLite schema version. PostgreSQL uses its separate migration chain.</summary>
-    public const int LatestVersion = 9;
+    public const int LatestVersion = 19;
 
     /// <summary>Validates the baseline, backs up existing files, and upgrades once.</summary>
     public static void Apply(ShopContext db, bool newlyCreated = false)
@@ -34,6 +34,16 @@ public static class SqliteSchemaUpgrade
             {
                 switch (next)
                 {
+                    case 19: db.Database.ExecuteSqlRaw(GrowthSchema.Sql("Sqlite")); break;
+                    case 18: db.Database.ExecuteSqlRaw(MarketingSchema.Sql("Sqlite")); break;
+                    case 17: db.Database.ExecuteSqlRaw(CustomerNoteSchema.Sql("Sqlite")); break;
+                    case 16: db.Database.ExecuteSqlRaw(CatalogImportSchema.Sql("Sqlite")); break;
+                    case 15:
+                        foreach (string table in new[] { "Products", "ProductVariants" }) { AddColumn(db, table, "UnitCost", "TEXT NULL"); AddColumn(db, table, "CostCurrencyCode", "TEXT NULL"); AddColumn(db, table, "CostVersion", "INTEGER NOT NULL DEFAULT 0"); }
+                        AddColumn(db, "OrderItems", "UnitCostSnapshot", "TEXT NULL"); AddColumn(db, "OrderItems", "CostCurrencySnapshot", "TEXT NULL"); AddColumn(db, "OrderItems", "CostCapturedAtUtc", "TEXT NULL");
+                        break;
+                    case 14: db.Database.ExecuteSqlRaw(InventoryMovementSchema.Sql("Sqlite")); break;
+                    case 13: db.Database.ExecuteSqlRaw(MerchantStaffSchema.Sql("Sqlite")); break;
                     case 1: UpgradeStockAndGallery(db); break;
                     case 2: UpgradeConfiguration(db); break;
                     case 3: UpgradeDelivery(db); break;
@@ -52,6 +62,20 @@ public static class SqliteSchemaUpgrade
                         break;
                     case 8:
                         db.Database.ExecuteSqlRaw(ReturnsSchema.Sql);
+                        break;
+                    case 12:
+                        db.Database.ExecuteSqlRaw(CarrierSchema.Tenant("Sqlite"));
+                        break;
+                    case 11:
+                        db.Database.ExecuteSqlRaw(OrderShippingSchema.Sqlite);
+                        break;
+                    case 10:
+                        db.Database.ExecuteSqlRaw("""
+                            CREATE TABLE IF NOT EXISTS "OrderStatusEvents" (
+                              "Id" TEXT PRIMARY KEY, "OrderId" INTEGER NOT NULL REFERENCES "Orders"("Id") ON DELETE CASCADE,
+                              "FromStatus" TEXT NOT NULL, "ToStatus" TEXT NOT NULL, "ChangedAtUtc" TEXT NOT NULL);
+                            CREATE INDEX IF NOT EXISTS "IX_OrderStatusEvents_OrderId_ChangedAtUtc" ON "OrderStatusEvents" ("OrderId", "ChangedAtUtc");
+                            """);
                         break;
                     case 9:
                         db.Database.ExecuteSqlRaw(StorefrontSchema.Sql);

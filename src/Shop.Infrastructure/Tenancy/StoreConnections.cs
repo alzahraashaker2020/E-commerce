@@ -7,8 +7,24 @@ namespace Shop.Api.Tenancy;
 
 public static class StoreConnections
 {
+    // Durable references store only a random identifier; connection credentials
+    // always come from the configured shared platform database, never the browser.
+    public static bool AutomaticStorage(IConfiguration config) => config["Database:Layout"] == "SharedSchemas";
+    public static string AutomaticReference(Guid id) => "AutoStore_" + id.ToString("N");
+    public static string? AutomaticSchema(string key) => System.Text.RegularExpressions.Regex.IsMatch(key, "^AutoStore_[a-f0-9]{32}$")
+        ? "tenant_auto_" + key[10..] : null;
+
     public static (string Provider, string Connection) Read(IConfiguration config, string key)
     {
+        if (AutomaticSchema(key) is string automaticSchema)
+        {
+            if (!AutomaticStorage(config) || config["Platform:DatabaseProvider"] != "SqlServer" ||
+                string.IsNullOrWhiteSpace(config.GetConnectionString("PlatformConnection")))
+                throw new InvalidOperationException("Automatic store storage requires the configured shared SQL Server database.");
+            string scoped = SqlServerTenantScope.Connection(config.GetConnectionString("PlatformConnection")!, automaticSchema);
+            CheckSharedLayout(config, "SqlServer", scoped);
+            return ("SqlServer", scoped);
+        }
         if (key == "DefaultStore")
         {
             string defaultProvider = config["Database:Provider"] ?? "Sqlite";

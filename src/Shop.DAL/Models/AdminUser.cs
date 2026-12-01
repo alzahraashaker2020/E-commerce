@@ -30,4 +30,5 @@ public class AdminUser
 
     /// <summary>Assigned role navigation.</summary>
     public Role? Role { get; set; }
+    public MerchantStaffMember? StaffMembership { get; set; }
 }

@@ -1,0 +1,15 @@
+import {Component} from '@angular/core';
+import {CommonModule} from '@angular/common';
+import {FormsModule} from '@angular/forms';
+import {Router,RouterLink} from '@angular/router';
+import {ApiService} from '../../core/services/api.service';
+import {TranslatePipe} from '../../core/i18n/translate.pipe';
+
+@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink,TranslatePipe],template:`
+<main class="carrier-access"><section class="access-intro"><span class="eyebrow">{{'Shipping partner workspace'|t}}</span><h1>{{'Carrier sign in'|t}}</h1><p>{{'Sign in to discover shipping opportunities and manage your assigned deliveries.'|t}}</p><a routerLink="/register">← {{'Choose your account'|t}}</a></section>
+<form class="access-card" #form="ngForm" (ngSubmit)="form.valid && login()"><h2>{{'Carrier account'|t}}</h2><p>{{'Your account is created and activated by platform administration.'|t}}</p><p class="alert alert-error" *ngIf="error" role="alert">{{error|t}}</p><label for="carrier-username">{{'Username'|t}}</label><input id="carrier-username" name="username" [(ngModel)]="username" required maxlength="100" autocomplete="username" /><label for="carrier-password">{{'Password'|t}}</label><input id="carrier-password" name="password" type="password" [(ngModel)]="password" required maxlength="200" autocomplete="current-password" /><button class="btn btn-primary" [disabled]="busy||form.invalid">{{(busy?'Signing in…':'Sign in')|t}}</button><div class="other-accounts"><a routerLink="/merchant/login">{{'Merchant sign in'|t}}</a><a routerLink="/login">{{'Customer sign in'|t}}</a></div></form></main>`,styles:[`.carrier-access{max-width:1000px;margin:2rem auto;display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;padding:1rem}.eyebrow{font-size:.8rem;color:#7c906c}.access-intro h1{font-size:2rem}.access-intro p,.access-card p{color:#7a8b78;line-height:1.9}.access-card{padding:2rem;border:1px solid #dce5d7;border-radius:18px;background:white}.access-card h2{font-size:1.3rem}.access-card label{display:block;margin-top:1rem;font-size:.9rem}.access-card input{box-sizing:border-box;width:100%;padding:.85rem;border:1px solid #dce5d7;border-radius:9px;margin-top:.4rem;font:inherit}.access-card button{width:100%;margin-top:1.4rem}.other-accounts{display:flex;flex-wrap:wrap;gap:1rem;margin-top:1.5rem;font-size:.8rem}@media(max-width:650px){.carrier-access{grid-template-columns:1fr;gap:1rem;margin:0 auto}.access-intro h1{font-size:1.6rem}.access-card{padding:1.3rem}}`]})
+export class CarrierLoginComponent{
+ username='';password='';busy=false;error='';
+ constructor(private api:ApiService,private router:Router){}
+ login():void{if(this.busy)return;this.busy=true;this.error='';this.api.post<any>('carrier/auth/login',{username:this.username.trim(),password:this.password}).subscribe({next:r=>{localStorage.setItem('shop_carrier_token',r.token);localStorage.setItem('shop_carrier_view','opportunities');this.password='';this.router.navigateByUrl('/carrier');},error:()=>{this.busy=false;this.error='Carrier sign in failed.';}});}
+}

@@ -4,6 +4,9 @@ import { CommonModule } from '@angular/common';
 import { MerchantService } from '../../../core/services/merchant.service';
 import { StoreCurrencyPipe } from '../../../core/pipes/store-currency.pipe';
 import { RouterLink } from '@angular/router';
+import { RuntimeService } from '../../../core/services/runtime.service';
+import { MerchantSetupComponent } from './merchant-setup.component';
+import { MerchantAccessService } from '../../../core/services/merchant-access.service';
 
 /**
  * Merchant sales overview dashboard: revenue, order count, average order value,
@@ -12,7 +15,7 @@ import { RouterLink } from '@angular/router';
 @Component({
   selector: 'app-merchant-dashboard',
   standalone: true,
-  imports: [TranslatePipe,CommonModule, StoreCurrencyPipe, RouterLink],
+  imports: [MerchantSetupComponent,TranslatePipe,CommonModule, StoreCurrencyPipe, RouterLink],
   templateUrl: './merchant-dashboard.component.html',
   styleUrl: './merchant-dashboard.component.css'
 })
@@ -21,7 +24,7 @@ export class MerchantDashboardComponent implements OnInit {
   loading = false;
   error: string | null = null;
 
-  constructor(private merchant: MerchantService) {}
+  constructor(private merchant: MerchantService, public runtime: RuntimeService, public access: MerchantAccessService) {}
 
   ngOnInit(): void {
     this.loading = true;

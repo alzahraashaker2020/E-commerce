@@ -1,4 +1,5 @@
 /* Merchant products styling. */
+.list-heading,.list-toolbar,.pagination,.pagination>div{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.list-heading{margin-bottom:24px}.list-heading h1{margin:0 0 8px}.list-heading p{margin:0}.filter-actions{display:flex;gap:8px;flex-wrap:wrap}.list-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;align-items:end;margin-bottom:20px}.list-filters label{display:flex;flex-direction:column;gap:6px;min-width:0}.list-filters input,.list-filters select{width:100%}.list-toolbar{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--border)}.list-toolbar label{display:flex;align-items:center;gap:10px}.count-badge{background:#edf3e0;border-radius:20px;padding:2px 10px;margin-inline-start:6px}.pagination{border-top:1px solid var(--border);padding-top:16px;margin-top:20px;font-size:13px}.list-empty{text-align:center;padding:32px 12px}.list-empty h2{font-size:20px}.form-card h3{scroll-margin-top:20px}@media(max-width:600px){.pagination>div{width:100%;justify-content:space-between}}
 .merchant-title { font-size: 1.4rem; margin-bottom: 1.2rem; }
 .small { font-size: 0.8rem; }
 .form-card, .bulk-card { margin-bottom: 1.2rem; }
@@ -11,7 +12,12 @@
 }
 .form-grid .full { grid-column: 1 / -1; }
 .form-actions { display: flex; gap: 0.6rem; }
-.bulk-row { display: flex; gap: 0.6rem; align-items: center; }
+.form-actions{flex-wrap:wrap}.stock-reason{flex-basis:100%;display:flex;flex-direction:column;gap:6px}.stock-reason input{width:100%}.actions{flex-wrap:wrap}
+.bulk-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap:wrap; }
+.bulk-row select { width:auto; max-width:100%; }
+.product-tools { margin-block:20px; display:flex; gap:16px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+.product-tools h2 { font-size:18px; margin:0 0 8px; }
+.product-tools p { margin:0; }
 .bulk-row input { max-width: 160px; }
 .actions { display: flex; gap: 0.4rem; }
 

@@ -1,25 +1,14 @@
-<h1 class="merchant-title">{{ 'Customers' | t }}</h1>
-
-<div class="loading" *ngIf="loading">{{ 'Loading…' | t }}</div>
-<div class="alert alert-error" *ngIf="error">{{ (error) | t }}</div>
-
-<div class="card" *ngIf="!loading">
-  <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Data table'|t" *ngIf="customers.length"><table class="data">
-    <thead>
-      <tr><th>{{ 'Name' | t }}</th><th>{{ 'Email' | t }}</th><th>{{ 'Phone' | t }}</th><th>{{ 'Marketing consent' | t }}</th></tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let c of customers">
-        <td>{{ c.fullName }}</td>
-        <td>{{ c.email }}</td>
-        <td>{{ c.phone || '—' }}</td>
-        <td>
-          <span class="badge" [class.badge-ok]="c.marketingConsent" [class.badge-muted]="!c.marketingConsent">
-            {{ (c.marketingConsent ? 'Opted in' : 'No') | t }}
-          </span>
-        </td>
-      </tr>
-    </tbody>
-  </table></div>
-  <p class="muted" *ngIf="!customers.length">{{ 'No customers.' | t }}</p>
+<header class="list-heading"><div><h1 class="merchant-title">{{ 'Customers' | t }}</h1><p class="muted">{{ 'Find customer profiles and review their marketing consent.' | t }}</p></div><button type="button" class="btn btn-outline" (click)="refresh()" [disabled]="loading">{{ 'Refresh' | t }}</button></header>
+<form class="card list-filters" (ngSubmit)="applyFilters()">
+  <label>{{ 'Search customers' | t }}<input type="search" name="customerSearch" maxlength="100" [(ngModel)]="search" [placeholder]="'Name, email or phone' | t"></label>
+  <label>{{ 'Marketing consent' | t }}<select name="consentFilter" [(ngModel)]="consent"><option value="">{{ 'All customers' | t }}</option><option value="true">{{ 'Opted in' | t }}</option><option value="false">{{ 'Not opted in' | t }}</option></select></label>
+  <div class="filter-actions"><button type="submit" class="btn btn-primary" [disabled]="loading">{{ 'Apply filters' | t }}</button><button type="button" class="btn btn-outline" (click)="clearFilters()" [disabled]="loading">{{ 'Clear filters' | t }}</button></div>
+</form>
+<div class="loading" *ngIf="loading" role="status">{{ 'Loading…' | t }}</div>
+<div class="alert alert-error" *ngIf="error" role="alert">{{ error | t }} <button type="button" class="btn btn-outline btn-sm" (click)="refresh()" [disabled]="loading">{{ 'Try again' | t }}</button></div>
+<div class="card" *ngIf="!loading && !error">
+  <div class="list-toolbar"><strong>{{ 'Customers' | t }} <span class="count-badge">{{ totalCount }}</span></strong><label>{{ 'Results per page' | t }} <select [ngModel]="pageSize" (ngModelChange)="goToPage(1,$event)"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label></div>
+  <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Customers' | t" *ngIf="customers.length"><table class="data"><thead><tr><th>{{ 'Name' | t }}</th><th>{{ 'Email' | t }}</th><th>{{ 'Phone' | t }}</th><th>{{ 'Marketing consent' | t }}</th></tr></thead><tbody><tr *ngFor="let c of customers"><td><a [routerLink]="['/merchant/customers',c.id]">{{ c.fullName }}</a></td><td class="contact">{{ c.email }}</td><td class="contact">{{ c.phone || '—' }}</td><td><span class="badge" [class.badge-ok]="c.marketingConsent" [class.badge-muted]="!c.marketingConsent">{{ (c.marketingConsent ? 'Opted in' : 'Not opted in') | t }}</span></td></tr></tbody></table></div>
+  <div class="list-empty" *ngIf="!customers.length"><h2>{{ (hasFilters ? 'No customers match these filters.' : 'No customers.') | t }}</h2><p class="muted">{{ (hasFilters ? 'Try another search or clear the filters.' : 'Customer profiles will appear here after they join your store.') | t }}</p><button type="button" class="btn btn-outline" *ngIf="hasFilters" (click)="clearFilters()">{{ 'Clear filters' | t }}</button></div>
+  <nav class="pagination" *ngIf="totalCount" [attr.aria-label]="'Customer pages' | t"><span aria-live="polite">{{ 'Showing' | t }} {{ firstResult }}–{{ lastResult }} {{ 'of' | t }} {{ totalCount }}</span><div><button type="button" class="btn btn-outline btn-sm" (click)="goToPage(page-1)" [disabled]="page<=1">{{ 'Previous' | t }}</button><span>{{ 'Page' | t }} {{ page }} / {{ totalPages }}</span><button type="button" class="btn btn-outline btn-sm" (click)="goToPage(page+1)" [disabled]="page>=totalPages">{{ 'Next' | t }}</button></div></nav>
 </div>

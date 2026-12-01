@@ -9,6 +9,8 @@ public sealed class StoreResolutionMiddleware
     public StoreResolutionMiddleware(RequestDelegate next) => _next = next;
     public async Task InvokeAsync(HttpContext context, PlatformContext platform, StoreScope scope, DeploymentProfile profile)
     {
+        if(context.Request.Path.StartsWithSegments("/api/carrier"))
+        {if(!profile.SaasEnabled){context.Response.StatusCode=404;return;}await _next(context);return;}
         if(profile.SaasEnabled && context.Request.Path.StartsWithSegments("/api/merchant/operations"))
         { context.Response.StatusCode=404; return; }
         if (!profile.SaasEnabled && (context.Request.Path.StartsWithSegments("/api/platform") || context.Request.Path.StartsWithSegments("/api/merchant/subscription")))
@@ -38,6 +40,7 @@ public sealed class StoreResolutionMiddleware
             return;
         }
         string? neededFeature=context.Request.Path.StartsWithSegments("/api/merchant/discounts")?"Discounts":
+            context.Request.Path.StartsWithSegments("/api/merchant/marketing")?"Newsletter":
             (context.Request.Path.StartsWithSegments("/api/storefront/subscribe") || context.Request.Path.StartsWithSegments("/api/merchant/storefront/subscribers"))?"Newsletter":
             (write && context.Request.Path.Equals(new PathString("/api/merchant/storefront")))?"StorefrontDesign":null;
         if(neededFeature is not null && !PlanFeatures.Allows(profile,scope,neededFeature))

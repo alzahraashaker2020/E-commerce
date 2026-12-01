@@ -3,12 +3,15 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Shop.Application.Catalog;
 using Shop.DAL.Data;
 using Shop.DAL.Models;
+using Shop.Application.Inventory;
+using Shop.Infrastructure.Inventory;
 namespace Shop.Infrastructure.Catalog;
 
 public sealed class EfProductCatalogStore : IProductCatalogStore
 {
     private readonly ShopContext _db; private readonly Dictionary<int, Product> _loaded = new();
-    public EfProductCatalogStore(ShopContext db) => _db = db;
+    private readonly InventoryMovementWriter _movements;
+    public EfProductCatalogStore(ShopContext db, IInventoryActor? actor = null) { _db = db; _movements = new(db, actor); }
     public async Task<IProductCreateTransaction> BeginCreateAsync(CancellationToken ct) => new Transaction(await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct));
     public Task<int> CountAsync(CancellationToken ct) => _db.Products.CountAsync(ct);
     public async Task<CatalogProduct?> LoadAsync(int id, CancellationToken ct) { var p = await _db.Products.Include(p => p.Variants).Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id, ct); if (p is null) return null; _loaded[p.Id] = p; return Snapshot(p); }
@@ -32,15 +35,33 @@ public sealed class EfProductCatalogStore : IProductCatalogStore
     }
     public int Save(CatalogProduct draft)
     {
-        var p = Apply(draft); try { _db.SaveChanges(); } catch (Exception ex) when (SqlServerSupport.SerializationFailure(ex)) { throw new ProductCapacityException(); } catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "40001" }) { throw new ProductCapacityException(); } catch (Npgsql.PostgresException ex) when (ex.SqlState == "40001") { throw new ProductCapacityException(); }
+        using var transaction = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable) : null;
+        var p = Apply(draft);
+        try { var changes = _movements.CaptureCatalog(draft.StockChangeReason); _db.SaveChanges(); _movements.SaveCaptured(changes); transaction?.Commit(); }
+        catch (DbUpdateConcurrencyException) { throw new ProductCapacityException(); }
+        catch (Exception ex) when (SqlServerSupport.SerializationFailure(ex)) { throw new ProductCapacityException(); }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "40001" }) { throw new ProductCapacityException(); }
+        catch (Npgsql.PostgresException ex) when (ex.SqlState == "40001") { throw new ProductCapacityException(); }
         draft.Id = p.Id; return p.Id;
     }
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct) { var p = await _db.Products.FindAsync(new object[] { id }, ct); if (p is null) return false; _db.Products.Remove(p); _db.SaveChanges(); return true; }
+    public async Task<bool> DeleteAsync(int id, CancellationToken ct) {
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
+        var p = await _db.Products.Include(p => p.Variants).FirstOrDefaultAsync(p => p.Id == id, ct); if (p is null) return false;
+        _db.Products.Remove(p);
+        try { var changes = _movements.CaptureCatalog(); _db.SaveChanges(); _movements.SaveCaptured(changes); if (transaction is not null) await transaction.CommitAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw new ProductCapacityException(); }
+        return true;
+    }
     public async Task<List<CatalogProduct>> LoadManyAsync(List<int> ids, CancellationToken ct)
     {
         var rows = await _db.Products.Where(p => ids.Contains(p.Id)).ToListAsync(ct); foreach (var p in rows) _loaded[p.Id] = p; return rows.Select(Snapshot).ToList();
     }
-    public void SaveMany(List<CatalogProduct> products) { foreach (var p in products) Apply(p); _db.SaveChanges(); }
+    public void SaveMany(List<CatalogProduct> products) {
+        using var transaction = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable) : null;
+        try { foreach (var p in products) Apply(p); var changes = _movements.CaptureCatalog(); _db.SaveChanges(); _movements.SaveCaptured(changes); transaction?.Commit(); }
+        catch (DbUpdateConcurrencyException) { throw new ProductCapacityException(); }
+        catch (Exception ex) when (SqlServerSupport.SerializationFailure(ex)) { throw new ProductCapacityException(); }
+    }
     private sealed class Transaction : IProductCreateTransaction
     {
         private readonly IDbContextTransaction _transaction; public Transaction(IDbContextTransaction transaction) => _transaction = transaction;

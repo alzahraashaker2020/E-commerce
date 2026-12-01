@@ -27,7 +27,7 @@ export class CheckoutComponent implements OnInit {
   cart: Cart | null = null;
   guestName = '';
   guestEmail = '';
-  discountCode = '';
+  discountCode = (()=>{try{return sessionStorage.getItem('shop_offer_code:'+location.hostname)||'';}catch{return '';}})();
   addressLine1 = '';
   addressLine2 = '';
   city = '';

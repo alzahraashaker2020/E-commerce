@@ -10,6 +10,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
+if ([IO.Path]::GetFileName($AdditionalChecks) -eq 'sale-browser-checks.ps1') {
+    & 'C:\Program Files\nodejs\node.exe' (Join-Path $repoRoot 'tests/sale-browser-checks.cjs') --check-environment
+    if ($LASTEXITCODE -ne 0) { throw 'Browser prerequisites are unavailable; no SQL fixture was created.' }
+}
 $runDir = Join-Path ([IO.Path]::GetTempPath()) ('shop-security-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $runDir | Out-Null
 if ($SeedDatabase) { Copy-Item -LiteralPath $SeedDatabase -Destination (Join-Path $runDir 'test.db') }

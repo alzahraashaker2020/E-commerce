@@ -36,6 +36,7 @@ public class ReturnAtomicityTests
         {
             Assert.Equal(8, (await db.Products.FindAsync(productId))!.StockQuantity);
             var entries = await new SqlReturnStore(db, new Queue(false)).ReadAsync(orderId, default); var entry = Assert.Single(entries); Assert.Equal("Approved", entry.State); Assert.Equal(2, entry.Version); Assert.False(entry.Restocked);
+            Assert.Empty(await db.InventoryMovements.Where(m => m.Reference == returnId).ToListAsync());
             await db.Database.OpenConnectionAsync(); using var cmd = db.Database.GetDbConnection().CreateCommand(); cmd.CommandText = "SELECT COUNT(*) FROM \"ReturnEvents\" WHERE \"ReturnId\"=@id"; var parameter = cmd.CreateParameter(); parameter.ParameterName = "id"; parameter.Value = returnId; cmd.Parameters.Add(parameter); Assert.Equal(2L, Convert.ToInt64(await cmd.ExecuteScalarAsync()));
         }
     }

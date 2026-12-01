@@ -7,6 +7,10 @@ namespace Shop.DAL.ViewModels;
 /// </summary>
 public class ProductUpsertRequest
 {
+    /// <summary>Optional editor snapshot; rejects stale stock values without breaking older clients.</summary>
+    [Range(0, int.MaxValue)] public int? ExpectedStockQuantity { get; set; }
+    /// <summary>Optional explanation recorded with stock changes, not a product attribute.</summary>
+    [StringLength(500)] public string? StockChangeReason { get; set; }
     /// <summary>Product name (required, max 200 chars).</summary>
     [Required]
     [StringLength(200)]
@@ -68,6 +72,8 @@ public class ProductUpsertRequest
 /// </summary>
 public class ProductVariantUpsert
 {
+    /// <summary>Optional original variant stock shown in the editor.</summary>
+    [Range(0, int.MaxValue)] public int? ExpectedStockQuantity { get; set; }
     /// <summary>Ordered variant gallery, up to twenty images.</summary>
     [MaxLength(20)]
     public List<string>? ImageUrls { get; set; }

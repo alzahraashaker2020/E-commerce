@@ -1,9 +1,23 @@
-<h1 class="merchant-title">{{ 'Orders' | t }}</h1>
+<header class="orders-heading"><div><h1 class="merchant-title">{{ 'Orders' | t }}</h1><p class="muted">{{ 'Review orders, prepare shipments and follow up on delivery.' | t }}</p></div><button type="button" class="btn btn-outline" (click)="refresh()" [disabled]="loading">{{ 'Refresh' | t }}</button></header>
+<form class="card order-filters" (ngSubmit)="applyFilters()">
+  <label class="search-field">{{ 'Search orders' | t }}<input name="search" type="search" maxlength="100" [(ngModel)]="filters.search" [placeholder]="'Order number, customer, email or phone' | t"></label>
+  <label>{{ 'Status' | t }}<select name="statusFilter" [(ngModel)]="filters.statusId"><option [ngValue]="null">{{ 'All statuses' | t }}</option><option *ngFor="let status of statuses" [ngValue]="status.id">{{ status.name | t }}</option></select></label>
+  <label>{{ 'Payment' | t }}<select name="paymentFilter" [(ngModel)]="filters.paymentStatus"><option value="">{{ 'All payment statuses' | t }}</option><option value="Pending">{{ 'Pending' | t }}</option><option value="Paid">{{ 'Paid' | t }}</option><option value="CashOnDelivery">{{ 'CashOnDelivery' | t }}</option></select></label>
+  <label>{{ 'From date (UTC)' | t }}<input name="fromDate" type="date" min="0001-01-01" max="9999-12-30" [(ngModel)]="filters.fromDate"></label>
+  <label>{{ 'To date (UTC)' | t }}<input name="toDate" type="date" min="0001-01-01" max="9999-12-30" [(ngModel)]="filters.toDate"></label>
+  <div class="filter-actions"><button type="submit" class="btn btn-primary" [disabled]="loading">{{ 'Apply filters' | t }}</button><button type="button" class="btn btn-outline" (click)="clearFilters()" [disabled]="loading">{{ 'Clear filters' | t }}</button></div>
+  <p class="alert alert-error" role="alert" *ngIf="filterError">{{ filterError | t }}</p>
+</form>
 
-<div class="loading" *ngIf="loading">{{ 'Loading…' | t }}</div>
-<div class="alert alert-error" *ngIf="error">{{ (error) | t }}</div>
+<div class="loading" *ngIf="loading" role="status">{{ 'Loading…' | t }}</div>
+<div class="alert alert-error" *ngIf="error" role="alert">{{ error | t }} <button type="button" class="btn btn-outline btn-sm" (click)="refresh()" [disabled]="loading">{{ 'Try again' | t }}</button></div>
+<div class="alert alert-error" *ngIf="statusError" role="alert">{{ statusError | t }} <button type="button" class="btn btn-outline btn-sm" (click)="loadStatuses()">{{ 'Try again' | t }}</button></div>
 
 <div class="card" *ngIf="!loading">
+  <div class="orders-toolbar" *ngIf="!error || orders.length">
+    <strong>{{ 'Orders' | t }} <span class="count-badge">{{ totalCount }}</span></strong>
+    <label>{{ 'Results per page' | t }} <select [ngModel]="pageSize" (ngModelChange)="goToPage(1, $event)"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+  </div>
   <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Data table'|t" *ngIf="orders.length"><table class="data">
     <thead>
       <tr>
@@ -14,14 +28,14 @@
     <tbody>
       <ng-container *ngFor="let o of orders">
         <tr>
-          <td>{{ o.orderNumber }}</td>
+          <td><a [routerLink]="['/merchant/orders', o.id]">{{ o.orderNumber }}</a><br><a [routerLink]="['/merchant/orders', o.id]">{{ 'Order details' | t }}</a></td>
           <td>{{ o.customerName || o.guestEmail || '—' }}</td>
           <td>{{ (o.placedAt |localDate: 'short') | t }}</td>
           <td>{{ o.total | storeCurrency:o.currencyCode }} <span class="muted">({{ o.currencyCode }})</span></td>
           <td>{{ (o.paymentMethod) | t }} · {{ (o.paymentStatus) | t }}</td>
           <td><span class="badge" [style.color]="o.statusColor">{{ (o.status) | t }}</span></td>
           <td>
-            <select [ngModel]="o.statusId" [name]="'status' + o.id" (ngModelChange)="changeStatus(o, $event)">
+            <select [ngModel]="o.statusId" [name]="'status' + o.id" [attr.aria-label]="('Update order status' | t) + ' ' + o.orderNumber" [disabled]="!access.can('orders.manage') || !statuses.length || updating.has(o.id)" (ngModelChange)="changeStatus(o, $event)">
               <ng-container *ngFor="let s of statuses"><option *ngIf="s.isActive || s.id === o.statusId" [ngValue]="s.id" [disabled]="!s.isActive">{{ (s.name) | t }}</option></ng-container>
             </select>
           </td>
@@ -40,5 +54,9 @@
       </ng-container>
     </tbody>
   </table></div>
-  <p class="muted" *ngIf="!orders.length">{{ 'No orders yet.' | t }}</p>
+  <div class="orders-empty" *ngIf="!orders.length && !error"><h2>{{ (hasFilters ? 'No orders match these filters.' : 'No orders yet.') | t }}</h2><p class="muted">{{ (hasFilters ? 'Try another search or clear the filters.' : 'New orders will appear here when customers place them.') | t }}</p><button *ngIf="hasFilters" type="button" class="btn btn-outline" (click)="clearFilters()">{{ 'Clear filters' | t }}</button><a *ngIf="!hasFilters" routerLink="/merchant/products" class="btn btn-outline">{{ 'Products' | t }}</a></div>
+  <nav class="pagination" *ngIf="totalCount > 0" [attr.aria-label]="'Order pages' | t">
+    <span aria-live="polite">{{ 'Showing' | t }} {{ firstResult }}–{{ lastResult }} {{ 'of' | t }} {{ totalCount }}</span>
+    <div><button type="button" class="btn btn-outline btn-sm" (click)="goToPage(page-1)" [disabled]="page <= 1 || loading">{{ 'Previous' | t }}</button><span>{{ 'Page' | t }} {{ page }} / {{ totalPages }}</span><button type="button" class="btn btn-outline btn-sm" (click)="goToPage(page+1)" [disabled]="page >= totalPages || loading">{{ 'Next' | t }}</button></div>
+  </nav>
 </div>

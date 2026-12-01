@@ -9,8 +9,8 @@ import { MerchantAuthService } from '../../core/services/merchant-auth.service';
 @Component({selector:'app-management-shell',standalone:true,imports:[CommonModule,RouterLink,RouterLinkActive,TranslatePipe,LanguageSwitchComponent],template:`
 <div class="management-theme" [class.platform-workspace]="platform">
  <header class="management-header">
-  <a class="workspace-logo" [routerLink]="platform?'/platform':'/merchant/dashboard'"><span dir="ltr">m.</span><div>{{ 'Matjark'|t }}<small>{{ (platform?'Platform workspace':'Merchant workspace')|t }}<ng-container *ngIf="!platform&&runtime.store"> · {{ runtime.store.name }}</ng-container></small></div></a>
-  <div class="workspace-tools"><a class="preview-link" [routerLink]="platform?'/platform/home':'/'">{{ (platform?'View public website':'View my store')|t }} ↗</a><app-language-switch></app-language-switch><button type="button" class="workspace-logout" *ngIf="signedIn" (click)="logout()">{{ 'Sign out'|t }}</button></div>
+  <a class="workspace-logo" [routerLink]="carrier?'/carrier':platform?'/platform':'/merchant/dashboard'"><span dir="ltr">m.</span><div>{{ 'Matjark'|t }}<small>{{ (carrier?'Carrier portal':platform?'Platform workspace':'Merchant workspace')|t }}<ng-container *ngIf="!platform&&!carrier&&runtime.store"> · {{ runtime.store.name }}</ng-container></small></div></a>
+  <div class="workspace-tools"><a *ngIf="!carrier" class="preview-link" [routerLink]="platform?'/platform/home':'/'">{{ (platform?'View public website':'View my store')|t }} ↗</a><app-language-switch></app-language-switch><button type="button" class="workspace-logout" *ngIf="signedIn" (click)="logout()">{{ 'Sign out'|t }}</button></div>
  </header>
  <div class="workspace-layout" [class.with-navigation]="platform&&signedIn">
   <button #menuButton type="button" class="workspace-menu" *ngIf="platform&&signedIn" (click)="menuOpen=!menuOpen" [attr.aria-expanded]="menuOpen" aria-controls="platform-workspace-nav">☰ {{ 'Platform navigation'|t }}</button>
@@ -21,13 +21,13 @@ import { MerchantAuthService } from '../../core/services/merchant-auth.service';
   </aside>
   <main class="management-content" [class.merchant-workspace-content]="!platform"><ng-content></ng-content></main>
  </div>
- <footer class="workspace-footer">{{ 'Matjark'|t }} · {{ (platform?'Platform administration':'Store management')|t }}</footer>
+ <footer class="workspace-footer">{{ 'Matjark'|t }} · {{ (carrier?'Carrier portal':platform?'Platform administration':'Store management')|t }}</footer>
 </div>`,styles:[`:host{display:block}`]})
 export class ManagementShellComponent {
- @Input() platform=false;
+ @Input() platform=false; @Input() carrier=false;
  readonly runtime=inject(RuntimeService);private merchant=inject(MerchantAuthService);private router=inject(Router);menuOpen=false;
- navigation=[{path:'/platform',label:'Overview & stores',icon:'⊞',exact:true},{path:'/platform/applications',label:'Merchant applications',icon:'◇',exact:false},{path:'/platform/plans',label:'Plans & subscriptions',icon:'▤',exact:false},{path:'/platform/website',label:'Platform website content',icon:'✎',exact:false},{path:'/platform/operations',label:'Backups and operations',icon:'↺',exact:false}];
+ navigation=[{path:'/platform/users',label:'Platform users',icon:'♧',exact:false},{path:'/platform/shipping-companies',label:'Shipping companies',icon:'⇄',exact:false},{path:'/platform',label:'Overview & stores',icon:'⊞',exact:true},{path:'/platform/applications',label:'Merchant applications',icon:'◇',exact:false},{path:'/platform/plans',label:'Plans & subscriptions',icon:'▤',exact:false},{path:'/platform/website',label:'Platform website content',icon:'✎',exact:false},{path:'/platform/operations',label:'Backups and operations',icon:'↺',exact:false}];
  constructor(){this.router.events.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(e=>{if(e instanceof NavigationEnd)this.menuOpen=false;});}
- get signedIn():boolean{if(!this.platform)return this.merchant.isLoggedIn();try{const p=JSON.parse(atob((localStorage.getItem('shop_platform_token')||'').split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.exp*1000>Date.now();}catch{return false;}}
- logout():void{if(this.platform){localStorage.removeItem('shop_platform_token');this.router.navigateByUrl('/platform').then(()=>location.reload());}else{this.merchant.logout();this.router.navigateByUrl('/merchant/login');}}
+ get signedIn():boolean{if(this.carrier){try{return JSON.parse(atob((localStorage.getItem('shop_carrier_token')||'').split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000>Date.now();}catch{return false;}}if(!this.platform)return this.merchant.isLoggedIn();try{const p=JSON.parse(atob((localStorage.getItem('shop_platform_token')||'').split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.exp*1000>Date.now();}catch{return false;}}
+ logout():void{if(this.carrier){localStorage.removeItem('shop_carrier_token');location.reload();return;}if(this.platform){localStorage.removeItem('shop_platform_token');this.router.navigateByUrl('/platform').then(()=>location.reload());}else{this.merchant.logout();this.router.navigateByUrl('/merchant/login');}}
 }

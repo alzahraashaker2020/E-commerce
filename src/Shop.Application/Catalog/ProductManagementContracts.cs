@@ -2,6 +2,8 @@ namespace Shop.Application.Catalog;
 
 public class ProductInput
 {
+    public int? ExpectedStockQuantity { get; set; }
+    public string? StockChangeReason { get; set; }
     public string Name { get; set; } = string.Empty;
 
     public string? Slug { get; set; }
@@ -32,6 +34,7 @@ public class ProductInput
 }
 public class VariantInput
 {
+    public int? ExpectedStockQuantity { get; set; }
     public List<string>? ImageUrls { get; set; }
     public int? Id { get; set; }
     public int? SizeId { get; set; }
@@ -62,6 +65,7 @@ public class BulkProductInput
 }
 public sealed class CatalogProduct
 {
+    public string? StockChangeReason { get; set; }
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;

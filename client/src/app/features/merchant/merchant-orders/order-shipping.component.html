@@ -1,0 +1,34 @@
+<section class="shipping-card">
+  <div class="shipping-heading"><h2>{{ 'Shipping and COD collection' | t }}</h2><button type="button" class="btn btn-outline btn-sm shipping-controls" (click)="load()" [disabled]="busy || loading">{{ 'Refresh' | t }}</button></div>
+  <p *ngIf="loading" role="status">{{ 'Loading…' | t }}</p><p class="alert alert-error shipping-controls" *ngIf="error" role="alert">{{ error | t }}</p><p class="saved shipping-controls" *ngIf="success" role="status">{{ success | t }}</p>
+  <ng-container *ngIf="data as s">
+    <p class="print-shipment">{{ 'Carrier name' | t }}: {{ s.carrierName || '—' }} · {{ 'Shipment tracking number' | t }}: {{ s.trackingNumber || '—' }}</p>
+    <form *ngIf="access.can('shipping.manage')" class="shipping-controls shipping-form" #shipment="ngForm" (ngSubmit)="saveShipment()">
+      <label>{{ 'Carrier name' | t }}<input name="carrier" [(ngModel)]="carrierName" required maxlength="160" [placeholder]="'Carrier company or direct delivery' | t" /></label>
+      <label>{{ 'Shipment tracking number' | t }}<input name="tracking" [(ngModel)]="trackingNumber" maxlength="160" /></label>
+      <label>{{ 'Actual shipping cost' | t }} ({{ currency }})<input name="cost" type="number" min="0" max="999999999999" step="0.01" [(ngModel)]="shippingCost" required /></label>
+      <p class="hint span-all">{{ 'Actual shipping cost is an internal expense. It does not change the shipping charge or order total paid by the customer.' | t }}</p>
+      <button class="btn btn-primary" [disabled]="busy || loading || shipment.invalid">{{ 'Save shipping details' | t }}</button>
+    </form>
+    <div class="shipping-controls failure-box" *ngIf="access.can('shipping.manage')"><h3>{{ 'Failed delivery attempt' | t }}</h3><p class="hint">{{ 'Record this only while the order is shipped. This keeps the order and stock unchanged.' | t }}</p><form #failure="ngForm" (ngSubmit)="recordFailure()"><label>{{ 'Delivery failure reason' | t }}<textarea name="failureReason" [(ngModel)]="failureReason" required maxlength="1000" rows="2" [disabled]="!s.canRecordFailure"></textarea></label><button class="btn btn-outline" [disabled]="busy || loading || failure.invalid || !s.canRecordFailure">{{ 'Record failed attempt' | t }}</button></form></div>
+    <div class="shipping-controls">
+      <h3>{{ 'COD balances' | t }} · {{ currency }}</h3>
+      <div class="balance-grid"><div><small>{{ 'Expected from customer' | t }}</small><strong>{{ s.expected | storeCurrency:currency }}</strong></div><div><small>{{ 'Collected from customer' | t }}</small><strong>{{ s.collected | storeCurrency:currency }}</strong></div><div><small>{{ 'Outstanding from customer' | t }}</small><strong>{{ s.customerOutstanding | storeCurrency:currency }}</strong></div><div><small>{{ 'Gross remitted by carrier' | t }}</small><strong>{{ s.remitted | storeCurrency:currency }}</strong></div><div><small>{{ 'Carrier balance due' | t }}</small><strong>{{ s.carrierOutstanding | storeCurrency:currency }}</strong></div><div><small>{{ 'Withheld carrier fees' | t }}</small><strong>{{ s.fees | storeCurrency:currency }}</strong></div><div><small>{{ 'Net received by merchant' | t }}</small><strong>{{ s.netReceived | storeCurrency:currency }}</strong></div></div>
+      <p class="hint">{{ 'These are manual receipts, not a payment transfer. Refunds are tracked separately. Shipping cost and withheld fees are not added together automatically.' | t }}</p>
+      <p class="hint" *ngIf="!s.canCollect">{{ 'New collections require a delivered cash order. Recording delivery alone does not record collection.' | t }}</p>
+      <form *ngIf="access.can('finance.manage')" class="shipping-form finance-form" #money="ngForm" (ngSubmit)="recordMoney()">
+        <label>{{ 'Receipt type' | t }}<select name="action" [(ngModel)]="action"><option value="Collect">{{ 'Customer collection' | t }}</option><option value="Remit">{{ 'Carrier remittance' | t }}</option><option value="Direct">{{ 'Direct collection' | t }}</option></select></label>
+        <label>{{ (action==='Remit'?'Gross amount settled':'Amount collected') | t }} ({{ currency }})<input type="number" name="amount" min="0.01" max="999999999999" step="0.01" [(ngModel)]="amount" required /></label>
+        <label *ngIf="action==='Remit'">{{ 'Withheld carrier fees' | t }} ({{ currency }})<input type="number" name="fees" min="0" [max]="amount" step="0.01" [(ngModel)]="fees" required /></label>
+        <p class="hint span-all" *ngIf="action==='Remit'">{{ 'Net received equals gross amount settled minus withheld fees.' | t }} {{ (amount-fees) | storeCurrency:currency }}</p>
+        <p class="hint span-all" *ngIf="action==='Direct'">{{ 'Direct collection records customer collection and merchant receipt together without carrier fees.' | t }}</p>
+        <label>{{ 'Receipt or transfer reference' | t }}<input name="reference" [(ngModel)]="reference" required maxlength="200" /></label>
+        <label class="span-all">{{ 'Notes / correction reason' | t }}<textarea name="notes" [(ngModel)]="notes" maxlength="1000" rows="2"></textarea></label>
+        <button class="btn btn-primary" [disabled]="busy || loading || money.invalid || !s.canCollect">{{ 'Record receipt' | t }}</button>
+      </form>
+      <h3>{{ 'Shipping and collection journal' | t }}</h3><p class="hint">{{ 'To correct a receipt, enter a reference and correction reason above, then reverse its journal entry. The original entry remains visible.' | t }}</p>
+      <p class="muted" *ngIf="!s.events.length">{{ 'No shipping entries yet.' | t }}</p>
+      <ol class="shipping-journal"><li *ngFor="let e of s.events"><div class="journal-title"><strong>{{ label(e.kind) | t }}</strong><time>{{ e.createdAtUtc | localDate:'medium' }}</time></div><p *ngIf="e.kind==='Shipment'">{{ e.carrierName }} · {{ e.trackingNumber }} · {{ 'Actual shipping cost' | t }}: {{ e.shippingCost | storeCurrency:currency }}</p><p *ngIf="e.amount">{{ e.amount | storeCurrency:currency }} <ng-container *ngIf="e.fees"> · {{ 'Withheld carrier fees' | t }}: {{ e.fees | storeCurrency:currency }}</ng-container></p><p *ngIf="e.reference" dir="auto">{{ e.reference }}</p><p *ngIf="e.notes">{{ e.notes }}</p><button type="button" class="btn btn-outline btn-sm" *ngIf="reversible(e) && access.can('finance.manage')" [disabled]="busy || loading || !reference.trim() || !notes.trim()" (click)="reverse(e)">{{ 'Reverse receipt' | t }}</button></li></ol>
+    </div>
+  </ng-container>
+</section>

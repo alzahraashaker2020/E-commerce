@@ -15,6 +15,7 @@
     <div class="cart-line" *ngFor="let line of cart.lines">
       <div class="line-info">
         <span class="line-name">{{ (line.productName) | t }}</span>
+        <a [routerLink]="['/product', line.productId]" [queryParams]="{ cartVariant: line.variantId ?? 'none' }">{{ 'Edit cart item' | t }}</a>
         <span class="muted">{{ (line.unitPrice | storeCurrency) | t }} {{ 'each' | t }}</span>
       </div>
       <div class="qty">

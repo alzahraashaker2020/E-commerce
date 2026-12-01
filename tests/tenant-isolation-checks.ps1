@@ -199,6 +199,18 @@ AssertValue (@($betaMessages|Where-Object id -EQ $alphaMessage.id).Count -eq 0) 
 $null=StoreJson 'beta.localhost' POST "/api/merchant/notifications/messages/$($alphaMessage.id)/retry" $tokens.Beta @{} 409
 $order=(StoreJson 'alpha.localhost' GET '/api/merchant/orders?pageSize=100' $tokens.Alpha).items|Where-Object orderNumber -EQ $placed.orderNumber
 $null=StoreJson 'alpha.localhost' PUT "/api/merchant/orders/$($order.id)/status" $tokens.Alpha @{status='Delivered'}
+$details=StoreJson 'alpha.localhost' GET "/api/merchant/orders/$($order.id)" $tokens.Alpha
+$shipping=StoreJson 'alpha.localhost' POST "/api/merchant/orders/$($order.id)/shipping" $tokens.Alpha @{version=0;requestKey=[guid]::NewGuid().ToString();action='Shipment';carrierName='Alpha private carrier';trackingNumber='ALPHA-PRIVATE';shippingCost=5}
+AssertValue ($shipping.carrierName -eq 'Alpha private carrier') 'Tenant saves private shipping ledger'
+$null=StoreJson 'beta.localhost' GET "/api/merchant/orders/$($order.id)/shipping" $tokens.Alpha $null 401
+$foreignShipping=StoreRequest 'beta.localhost' GET "/api/merchant/orders/$($order.id)/shipping" $tokens.Beta
+AssertValue ($foreignShipping.StatusCode -eq 404 -or (($foreignShipping.Content|ConvertFrom-Json).data.carrierName -ne 'Alpha private carrier')) 'Carrier journal remains tenant private'
+$betaCollections=StoreJson 'beta.localhost' GET '/api/merchant/collections' $tokens.Beta
+AssertValue (@($betaCollections.items|Where-Object orderNumber -EQ $placed.orderNumber).Count -eq 0) 'Collections list excludes other tenant orders'
+AssertValue ($details.orderNumber -eq $placed.orderNumber -and $details.history.Count -gt 0) 'Tenant details include own order and recorded transition'
+$null=StoreJson 'beta.localhost' GET "/api/merchant/orders/$($order.id)" $tokens.Alpha $null 401
+$foreign=StoreRequest 'beta.localhost' GET "/api/merchant/orders/$($order.id)" $tokens.Beta
+AssertValue ($foreign.StatusCode -eq 404 -or (($foreign.Content|ConvertFrom-Json).data.orderNumber -ne $placed.orderNumber)) 'Other tenant cannot read original order even with matching numeric ID'
 $eligible=StoreJson 'alpha.localhost' GET "/api/returns/$($placed.orderNumber)" $tokens.AlphaCustomer
 $return=StoreJson 'alpha.localhost' POST "/api/returns/$($placed.orderNumber)" $tokens.AlphaCustomer @{requestKey=[guid]::NewGuid().ToString();orderItemId=$eligible.items[0].id;quantity=1;reason='Tenant isolation return'}
 $null=StoreJson 'beta.localhost' GET "/api/returns/$($placed.orderNumber)" $tokens.BetaCustomer $null 404

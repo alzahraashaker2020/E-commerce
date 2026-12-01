@@ -20,15 +20,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const url = req.url;
   if (!url.startsWith(environment.apiBaseUrl + '/')) return next(req);
+  if(url.includes('/carrier/')){
+    const token=localStorage.getItem('shop_carrier_token');
+    return next(token&&!url.endsWith('/auth/login')?req.clone({setHeaders:{Authorization:`Bearer ${token}`}}):req);
+  }
   if (url.includes('/platform/')) {
     const token = localStorage.getItem('shop_platform_token');
-    return next(token && !url.endsWith('/auth/login') ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req);
+    return next(token && !url.endsWith('/auth/login') && !url.endsWith('/merchant-entry') ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req);
   }
 
   // Merchant endpoints use the merchant token.
   if (url.includes('/merchant/')) {
     const token = auth.getToken();
-    if (token && !url.endsWith('/auth/login')) {
+    if (token && !url.endsWith('/auth/login') && !url.endsWith('/auth/handoff')) {
       return next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
     }
     return next(req);

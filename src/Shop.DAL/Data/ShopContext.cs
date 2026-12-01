@@ -40,6 +40,7 @@ public class ShopContext : DbContext
 
     /// <summary>Customers.</summary>
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
 
     /// <summary>Carts.</summary>
     public DbSet<Cart> Carts => Set<Cart>();
@@ -49,6 +50,13 @@ public class ShopContext : DbContext
 
     /// <summary>Orders.</summary>
     public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<OrderStatusEvent> OrderStatusEvents => Set<OrderStatusEvent>();
+    public DbSet<OrderShipment> OrderShipments => Set<OrderShipment>();
+    public DbSet<OrderShippingEvent> OrderShippingEvents => Set<OrderShippingEvent>();
+    public DbSet<CarrierJob> CarrierJobs => Set<CarrierJob>();
+    public DbSet<CarrierBid> CarrierBids => Set<CarrierBid>();
+    public DbSet<CarrierJobEvent> CarrierJobEvents => Set<CarrierJobEvent>();
 
     /// <summary>Order items.</summary>
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
@@ -75,6 +83,9 @@ public class ShopContext : DbContext
     public DbSet<Governorate> Governorates => Set<Governorate>();
     /// <summary>Delivery areas and rates.</summary>
     public DbSet<DeliveryArea> DeliveryAreas => Set<DeliveryArea>();
+    public DbSet<MerchantStaffRole> MerchantStaffRoles => Set<MerchantStaffRole>();
+    public DbSet<MerchantStaffMember> MerchantStaffMembers => Set<MerchantStaffMember>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
 
     /// <summary>
     /// Configures the model: keys, relationships, unique indexes, decimal
@@ -84,6 +95,30 @@ public class ShopContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Product>(e => { e.Property(p => p.UnitCost).HasPrecision(18,2); e.Property(p => p.CostCurrencyCode).HasMaxLength(10); e.Property(p => p.CostVersion).HasDefaultValue(0).IsConcurrencyToken(); });
+        modelBuilder.Entity<ProductVariant>(e => { e.Property(p => p.UnitCost).HasPrecision(18,2); e.Property(p => p.CostCurrencyCode).HasMaxLength(10); e.Property(p => p.CostVersion).HasDefaultValue(0).IsConcurrencyToken(); });
+        modelBuilder.Entity<OrderItem>(e => { e.Property(p => p.UnitCostSnapshot).HasPrecision(18,2); e.Property(p => p.CostCurrencySnapshot).HasMaxLength(10); });
+        modelBuilder.Entity<InventoryMovement>(e => {
+            e.ToTable("InventoryMovements", t => t.HasCheckConstraint("CK_InventoryMovements_Balance", "\"QuantityBefore\" >= 0 AND \"QuantityAfter\" >= 0 AND \"Change\" <> 0 AND \"QuantityAfter\" = \"QuantityBefore\" + \"Change\"")); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(32);
+            e.Property(x => x.ProductName).HasMaxLength(500); e.Property(x => x.VariantLabel).HasMaxLength(500);
+            e.Property(x => x.Sku).HasMaxLength(100); e.Property(x => x.Kind).HasMaxLength(40); e.Property(x => x.Reason).HasMaxLength(1000);
+            e.Property(x => x.ActorId).HasMaxLength(100); e.Property(x => x.ActorName).HasMaxLength(200); e.Property(x => x.ActorRole).HasMaxLength(40);
+            e.Property(x => x.OrderNumber).HasMaxLength(100); e.Property(x => x.Reference).HasMaxLength(100);
+            e.HasIndex(x => new { x.CreatedAtUtc, x.Id }); e.HasIndex(x => new { x.ProductId, x.VariantId, x.CreatedAtUtc }); e.HasIndex(x => x.OrderId);
+        });
+        modelBuilder.Entity<Product>().Property(p => p.StockQuantity).IsConcurrencyToken();
+        modelBuilder.Entity<ProductVariant>().Property(p => p.StockQuantity).IsConcurrencyToken();
+        modelBuilder.Entity<MerchantStaffRole>(e => {
+            e.ToTable("MerchantStaffRoles"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(32);
+            e.Property(x => x.Name).HasMaxLength(100); e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.PermissionsJson).HasMaxLength(4000); e.Property(x => x.Version).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<MerchantStaffMember>(e => {
+            e.ToTable("MerchantStaffMembers"); e.HasKey(x => x.AdminUserId);
+            e.Property(x => x.StaffRoleId).HasMaxLength(32); e.Property(x => x.SecurityStamp).HasMaxLength(32).IsConcurrencyToken();
+            e.HasOne(x => x.AdminUser).WithOne(x => x.StaffMembership).HasForeignKey<MerchantStaffMember>(x => x.AdminUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.StaffRole).WithMany().HasForeignKey(x => x.StaffRoleId).OnDelete(DeleteBehavior.Restrict);
+        });
         if (Database.IsSqlServer()) modelBuilder.UseCollation("Latin1_General_100_BIN2");
         modelBuilder.Entity<Governorate>(e => { e.HasIndex(g => g.Name).IsUnique(); e.Property(g => g.Name).HasMaxLength(100); });
         modelBuilder.Entity<DeliveryArea>(e =>
@@ -113,6 +148,12 @@ public class ShopContext : DbContext
                     Behavior = behavior, DisplayOrder = (int)behavior, IsDefault = behavior == OrderStatus.Pending });
         });
 
+        modelBuilder.Entity<CustomerNote>(e=>{
+            e.HasKey(n=>n.Id);e.Property(n=>n.Id).HasMaxLength(36);
+            e.Property(n=>n.Text).HasMaxLength(2000);e.Property(n=>n.ActorId).HasMaxLength(200);e.Property(n=>n.ActorName).HasMaxLength(200);
+            e.HasIndex(n=>new{n.CustomerId,n.CreatedAtUtc,n.Id});
+            e.HasOne<Customer>().WithMany().HasForeignKey(n=>n.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        });
         // --- Category (self-referencing two-level tree) ---
         modelBuilder.Entity<Category>(e =>
         {
@@ -286,6 +327,61 @@ public class ShopContext : DbContext
                 .WithMany(c => c.Orders)
                 .HasForeignKey(o => o.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderStatusEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(32);
+            e.Property(x => x.FromStatus).HasMaxLength(200);
+            e.Property(x => x.ToStatus).HasMaxLength(200);
+            e.HasIndex(x => new { x.OrderId, x.ChangedAtUtc });
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrderShipment>(e =>
+        {
+            e.HasKey(x => x.OrderId);
+            e.Property(x => x.OrderId).ValueGeneratedNever();
+            e.Property(x => x.CarrierName).HasMaxLength(160);
+            e.Property(x => x.TrackingNumber).HasMaxLength(160);
+            e.Property(x => x.ShippingCost).HasPrecision(18,2);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne<Order>().WithMany().HasForeignKey(x=>x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<OrderShippingEvent>(e =>
+        {
+            e.HasKey(x => x.Id); e.Property(x=>x.Id).HasMaxLength(32);
+            e.Property(x=>x.RequestKey).HasMaxLength(36); e.Property(x=>x.RequestHash).HasMaxLength(64);
+            e.Property(x=>x.Kind).HasMaxLength(40); e.Property(x=>x.Reference).HasMaxLength(200);
+            e.Property(x=>x.Notes).HasMaxLength(1000); e.Property(x=>x.ReversesEventId).HasMaxLength(32);
+            e.Property(x=>x.CarrierName).HasMaxLength(160); e.Property(x=>x.TrackingNumber).HasMaxLength(160);
+            e.Property(x=>x.Actor).HasMaxLength(200);
+            e.Property(x=>x.Amount).HasPrecision(18,2); e.Property(x=>x.Fees).HasPrecision(18,2); e.Property(x=>x.ShippingCost).HasPrecision(18,2);
+            e.HasIndex(x=>new{x.OrderId,x.RequestKey}).IsUnique();
+            e.HasIndex(x=>new{x.OrderId,x.CreatedAtUtc});
+            e.HasOne<Order>().WithMany().HasForeignKey(x=>x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CarrierJob>(e=>{
+            e.HasKey(x=>x.Id);e.Property(x=>x.Id).HasMaxLength(32);e.HasIndex(x=>x.OrderId).IsUnique();
+            e.Property(x=>x.Mode).HasMaxLength(20);e.Property(x=>x.State).HasMaxLength(40);
+            e.Property(x=>x.InvitedCarrierId).HasMaxLength(32);e.Property(x=>x.AssignedCarrierId).HasMaxLength(32);
+            e.Property(x=>x.PickupCity).HasMaxLength(120);e.Property(x=>x.PickupAddress).HasMaxLength(500);
+            e.Property(x=>x.PickupPhone).HasMaxLength(80);e.Property(x=>x.Notes).HasMaxLength(1000);
+            e.Property(x=>x.Fee).HasPrecision(18,2);e.Property(x=>x.Version).IsConcurrencyToken();
+            e.HasOne<Order>().WithMany().HasForeignKey(x=>x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<CarrierBid>(e=>{
+            e.HasKey(x=>x.Id);e.Property(x=>x.Id).HasMaxLength(32);e.Property(x=>x.JobId).HasMaxLength(32);e.Property(x=>x.CarrierId).HasMaxLength(32);
+            e.Property(x=>x.Fee).HasPrecision(18,2);e.HasIndex(x=>new{x.JobId,x.Cycle,x.CarrierId}).IsUnique();
+            e.HasOne<CarrierJob>().WithMany().HasForeignKey(x=>x.JobId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<CarrierJobEvent>(e=>{
+            e.HasKey(x=>x.Id);e.Property(x=>x.Id).HasMaxLength(32);e.Property(x=>x.JobId).HasMaxLength(32);
+            e.Property(x=>x.Action).HasMaxLength(40);e.Property(x=>x.Actor).HasMaxLength(200);e.Property(x=>x.Notes).HasMaxLength(1000);
+            e.Property(x=>x.RequestKey).HasMaxLength(36);e.Property(x=>x.RequestHash).HasMaxLength(64);
+            e.HasIndex(x=>new{x.JobId,x.RequestKey}).IsUnique();e.HasOne<CarrierJob>().WithMany().HasForeignKey(x=>x.JobId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // --- OrderItem ---

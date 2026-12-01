@@ -1,3 +1,5 @@
+import { OfferPopupComponent } from './shared/offer-popup.component';
+import {ImageUrlPipe} from './core/pipes/image-url.pipe';
 import { ManagementShellComponent } from './shared/management/management-shell.component';
 import { LanguageSwitchComponent } from './core/i18n/language-switch.component';
 import { TranslatePipe } from './core/i18n/translate.pipe';
@@ -20,17 +22,19 @@ import { RuntimeService } from './core/services/runtime.service';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [ManagementShellComponent,LanguageSwitchComponent,TranslatePipe,CommonModule, RouterOutlet, RouterLink, RouterLinkActive, KidsShellComponent],
+  imports: [OfferPopupComponent,ImageUrlPipe,ManagementShellComponent,LanguageSwitchComponent,TranslatePipe,CommonModule, RouterOutlet, RouterLink, RouterLinkActive, KidsShellComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
 })
 export class AppComponent {
-  get useKidsShell():boolean{return this.storefront.kids&&!this.isPlatform&&!this.isAccessPage&&!this.router.url.startsWith('/merchant')&&!this.router.url.startsWith('/admin');}
+  get useKidsShell():boolean{return this.storefront.managed&&!this.isPlatform&&!this.isAccessPage&&!this.isCarrierPage&&!this.router.url.startsWith('/merchant')&&!this.router.url.startsWith('/admin');}
+  get isCarrierPage():boolean{return /^\/carrier(?:[/?#]|$)/.test(this.router.url);}
+  get routerForOffers():boolean{return /^\/(?:catalog(?:[/?]|$)|product\/|$)/.test(this.router.url);}
   storeName = 'Shop';
   get isPlatform(): boolean { return this.runtime.isPlatformHost||this.router.url.startsWith('/platform'); }
   get isPlatformManagement():boolean{return this.router.url.startsWith('/platform')&&!/^\/platform\/(home|shop)(?:[/?#]|$)/.test(this.router.url);}
-  get isManagementPage():boolean{return this.isPlatformManagement||(/^\/(merchant|admin)(?:[/?#]|$)/.test(this.router.url)&&!this.isAccessPage);}
-  get isAccessPage():boolean{return /^\/(register(?:[/?#]|$)|login(?:[/?#]|$)|merchant\/(register|login)(?:[/?#]|$))/.test(this.router.url);}
+  get isManagementPage():boolean{return (this.isCarrierPage&&!this.isAccessPage)||this.isPlatformManagement||(/^\/(merchant|admin)(?:[/?#]|$)/.test(this.router.url)&&!this.isAccessPage);}
+  get isAccessPage():boolean{return /^\/(register(?:[/?#]|$)|login(?:[/?#]|$)|merchant\/(register|login|accept-invite)(?:[/?#]|$)|carrier\/login(?:[/?#]|$)|account\/(forgot-password|reset-password|verify-email)(?:[/?#]|$))/.test(this.router.url);}
   get isPublicPlatform():boolean{return this.runtime.isPlatformHost&&this.router.url==='/'||/^\/platform\/(home|shop)/.test(this.router.url);}
   /** Reactive cart quantity shown as a badge in the header. */
   readonly cartCount$;

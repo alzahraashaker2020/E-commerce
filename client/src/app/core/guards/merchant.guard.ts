@@ -12,7 +12,7 @@ export const merchantGuard: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
 
   if (auth.isLoggedIn()) {
-    try{await inject(RuntimeService).refreshStore();return true;}catch{return router.createUrlTree(['/merchant/register']);}
+    try{await inject(RuntimeService).refreshStore();return true;}catch{return router.createUrlTree(['/merchant/login'],{queryParams:{returnUrl:state.url}});}
   }
 
   return router.createUrlTree(['/merchant/login'], { queryParams: { returnUrl: state.url } });

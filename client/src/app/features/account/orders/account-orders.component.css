@@ -8,3 +8,10 @@
 .order-no { font-size: 1.05rem; }
 .order table { margin: 0.5rem 0; }
 .order-total { border-top: 1px solid var(--border); padding-top: 0.7rem; font-weight: 700; }
+:host,.order{display:block;min-width:0;max-width:100%}
+.order-head,.order-total{flex-wrap:wrap;gap:.5rem}
+.order-no{overflow-wrap:anywhere}
+.order table{display:table;table-layout:fixed;width:100%}
+.order td:first-child{width:55%;overflow-wrap:anywhere}
+.order td:nth-child(2){width:12%;white-space:nowrap;padding-inline:.3rem}
+.order td:last-child{width:33%;white-space:nowrap;padding-inline:.3rem;overflow-wrap:normal}

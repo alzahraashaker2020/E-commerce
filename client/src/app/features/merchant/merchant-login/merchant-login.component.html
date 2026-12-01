@@ -1,23 +1,13 @@
-<div class="login-wrap">
-  <form class="login-card card" (ngSubmit)="login()">
-    <h1>{{ 'Merchant sign in' | t }}</h1>
-    <p class="muted small">{{ 'Use the merchant account assigned to this store.' | t }}</p>
-
-    <div class="alert alert-error" *ngIf="error">{{ (error) | t }}</div>
-
-    <div class="field">
-      <label for="username">{{ 'Username' | t }}</label>
-      <input id="username" name="username" [(ngModel)]="username" required autocomplete="username" />
-    </div>
-    <div class="field">
-      <label for="password">{{ 'Password' | t }}</label>
-      <input id="password" name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" />
-    </div>
-
-    <button class="btn btn-primary full" type="submit" [disabled]="submitting">
-      {{ (submitting ? 'Signing in…' : 'Sign in') | t }}
-    </button>
-    <p><a routerLink="/merchant/register">{{ 'How to create a merchant account' | t }}</a></p>
-    <p><a routerLink="/login">{{ 'Customer sign in' | t }}</a></p>
-  </form>
-</div>
+<section class="entry-layout">
+<aside class="entry-story"><span class="entry-badge">m.</span><p>{{'YOUR MERCHANT WORKSPACE'|t}}</p><h2>{{'Your next chapter starts here.'|t}}</h2><p>{{'Your products, orders and team. One place to grow.'|t}}</p><div class="story-stats"><span>01<br>{{'Products'|t}}</span><span>02<br>{{'Orders'|t}}</span><span>03<br>{{'Customers'|t}}</span></div></aside>
+<form class="entry-card" #form="ngForm" (ngSubmit)="form.valid&&login()" [attr.aria-busy]="submitting">
+<span class="entry-kicker">{{'Welcome back'|t}}</span><h1>{{'Merchant sign in'|t}}</h1><p class="entry-intro">{{'Sign in and get back to growing your business.'|t}}</p>
+<div class="entry-error" role="alert" *ngIf="error">{{error|t}}</div>
+<ng-container *ngIf="!stores.length;else storeChoices">
+<div class="field"><label for="username">{{'Username or email'|t}}</label><input id="username" name="username" [(ngModel)]="username" required autocomplete="username" autocapitalize="none" spellcheck="false" [disabled]="submitting" /></div>
+<div class="field"><label for="password">{{'Password'|t}}</label><div class="password-field"><input id="password" name="password" [type]="showPassword?'text':'password'" [(ngModel)]="password" required autocomplete="current-password" [disabled]="submitting" /><button type="button" (click)="showPassword=!showPassword" [attr.aria-pressed]="showPassword">{{(showPassword?'Hide':'Show')|t}}</button></div></div>
+<button class="entry-submit" type="submit" [disabled]="submitting||form.invalid"><span class="entry-spinner" *ngIf="submitting" aria-hidden="true"></span>{{(submitting?'Signing in…':'Sign in')|t}} <span aria-hidden="true">↗</span></button>
+</ng-container>
+<ng-template #storeChoices><h2>{{'Choose your store'|t}}</h2><button class="store-choice" type="button" *ngFor="let store of stores" (click)="chooseStore(store)">{{store.name}} <span aria-hidden="true">↗</span></button><button type="button" class="entry-link" (click)="stores=[]">{{'Use another account'|t}}</button></ng-template>
+<div class="entry-footer"><p>{{'Do not have a store yet?'|t}} <a routerLink="/merchant/register">{{'Submit merchant application'|t}}</a></p><a routerLink="/login">{{'Customer sign in'|t}}</a></div>
+</form></section>

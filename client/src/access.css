@@ -1,0 +1,29 @@
+/* Platform identity for access flows only. Storefront themes remain independent. */
+.access-surface{--ink:#153c37;--muted:#65786f;--accent:#153c37;--accent-dark:#24594d;--accent-soft:#e4efcb;--border:#dce5d9;--bg:#f6f7ef;--card:#fff;min-height:100dvh;background:var(--bg);color:var(--ink);padding-bottom:2rem}
+.access-surface .access-header{max-width:1220px;margin:auto;padding:24px 30px;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:1px solid var(--border)}
+.access-surface .access-header .access-brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:26px;text-decoration:none;line-height:1.2}
+.access-surface .access-mark{display:grid;place-items:center;width:48px;height:48px;background:var(--ink);color:#dff48e;border-radius:14px;font-size:35px;font-weight:800;flex-shrink:0}
+.access-brand strong{display:block}.access-brand small{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:7px}
+.access-surface .access-header nav{display:flex;align-items:center;gap:24px;flex-wrap:wrap;font-size:13px}
+.access-surface a{color:var(--ink);text-underline-offset:4px}.access-surface .access-header nav>a{text-decoration:none}.access-surface .access-header nav>a:hover{text-decoration:underline}
+.access-surface main.page.access-page{max-width:1220px;margin:auto;padding:38px 30px 60px;min-height:70vh;width:100%}
+.access-surface .page.access-page .onboarding{max-width:none;margin:0;padding:0}
+.access-surface .auth-wrap,.access-surface .login-wrap{min-height:0;padding:22px 0;margin:0;display:flex;justify-content:center}
+.access-surface :is(.auth-card,.login-card,.access-card){width:100%;max-width:520px;border:1px solid var(--border);border-radius:22px;padding:32px;background:white;box-shadow:0 15px 45px #163b3c06}
+.access-surface .auth-card h1,.access-surface .login-card h1{font-size:27px;line-height:1.4;margin-bottom:12px}
+.access-surface .muted,.access-surface .small{color:var(--muted);line-height:1.9}
+.access-surface label{font-size:14px;font-weight:600;color:var(--ink)}
+.access-surface input:not([type=checkbox]):not([type=radio]),.access-surface select,.access-surface textarea{display:block;width:100%;min-width:0;min-height:48px;background:#fbfcf8;color:#153c37;border:1px solid #d5e0d1;border-radius:11px;padding:11px 13px;font:inherit;font-size:14px;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+.access-surface input:focus,.access-surface select:focus,.access-surface textarea:focus{outline:0;border-color:#507b61;box-shadow:0 0 0 3px #dfeacb}
+.access-surface :is(input[type=checkbox],input[type=radio]){accent-color:#153c37;width:18px;height:18px;flex-shrink:0}
+.access-surface .btn{min-height:46px;display:inline-flex;justify-content:center;align-items:center;border-radius:11px;padding:11px 20px;font:inherit;font-size:14px;font-weight:700;line-height:1.6;text-decoration:none}
+.access-surface .btn-primary{background:#153c37;color:#fff;border:1px solid #153c37}.access-surface .btn-primary:hover{background:#24594d;border-color:#24594d}.access-surface .btn-outline{background:white;color:#153c37;border-color:#cedac8}
+.access-surface .btn:disabled{background:#e5eade;border-color:#dce3d5;color:#52665b;opacity:1;cursor:not-allowed}
+.access-surface :is(.account-type,.card){border-color:var(--border);border-radius:18px}.access-surface .account-type{background:#f0f4e9}.access-surface .account-type legend{font-size:12px;font-weight:700;padding-inline:6px}
+.access-surface :is(a,button,summary):focus-visible{outline:3px solid #739a5c;outline-offset:4px}
+.access-surface .registration{max-width:1080px;margin:12px auto;padding:0}.access-surface .registration>h1{font-size:32px}.access-surface .registration>p{color:var(--muted)}
+.access-surface .choices{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}.access-surface .choices .card{padding:28px;border-radius:20px;box-shadow:0 14px 36px #163b3c05}.access-surface .choices h2{font-size:23px}.access-surface .choices p{color:var(--muted);line-height:1.9;flex:1}
+.access-surface .carrier-access{max-width:1080px;padding:0;margin:10px auto}.access-surface .carrier-access .access-intro{background:#153c37;border-radius:24px;padding:36px;color:white}.access-surface .carrier-access .access-intro p{color:#d3e1cf}.access-surface .carrier-access .access-intro a{color:#e2f39c}.access-surface .carrier-access .eyebrow{color:#dff48e}.access-surface .carrier-access .access-card{max-width:none}.access-surface .carrier-access .access-card p{color:var(--muted)}
+@media(max-width:700px){.access-surface .access-header{padding:18px 18px;gap:20px;align-items:flex-start;flex-wrap:wrap}.access-surface .access-header .access-brand{font-size:23px}.access-surface .access-header nav{gap:14px;flex:1;justify-content:flex-end;font-size:12px}.access-surface .access-brand small{font-size:10px}.access-surface main.page.access-page{padding:24px 16px 40px}.access-surface :is(.auth-card,.login-card,.access-card){padding:24px 20px;border-radius:18px}.access-surface .choices{grid-template-columns:minmax(0,1fr)}.access-surface .carrier-access .access-intro{padding:26px}.access-surface .registration>h1{font-size:28px}}
+@media(max-width:430px){.access-surface .access-header nav{flex-basis:100%;justify-content:space-between;gap:10px}.access-surface .access-header .language-switch{font-size:12px}.access-surface .auth-wrap,.access-surface .login-wrap{padding:0}}
+.access-surface .carrier-access section.access-intro p{color:#d3e1cf}@media(max-width:760px){.access-surface .onboarding-intro .intro-note{display:none}}

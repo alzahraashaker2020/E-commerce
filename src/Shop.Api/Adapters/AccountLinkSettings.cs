@@ -9,6 +9,6 @@ public sealed class AccountLinkSettings : IAccountLinkSettings
     public string StoreHost => _scope.Store!.Host;
     public string StoreName => _scope.Store!.Name;
     public bool AllowHttp => _env.IsDevelopment();
-    public string Origin => _config[$"StoreLinks:{_scope.StoreId}:Origin"] ?? $"{(AllowHttp ? "http" : "https")}://{StoreHost}{(AllowHttp ? ":4200" : "")}";
+    public string Origin => _config[$"StoreLinks:{_scope.StoreId}:Origin"] ?? $"{(AllowHttp ? "http" : "https")}://{StoreHost}{(AllowHttp ? ":" + (_config.GetValue<int?>("StoreLinks:DevelopmentPort") ?? 4200) : "")}";
     public bool Arabic => _http.HttpContext?.Request.Headers.AcceptLanguage.ToString().Split(',')[0].Split(';')[0].Split('-')[0].Trim().ToLowerInvariant() == "ar";
 }

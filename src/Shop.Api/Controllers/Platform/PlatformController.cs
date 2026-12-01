@@ -61,7 +61,7 @@ public sealed class PlatformController : ControllerBase
         public bool PaymentVerified { get; set; }
         [MaxLength(200)] public string PaymentReference { get; set; } = "";
         [Required, MaxLength(253)] public string Host { get; set; } = "";
-        [Required, MaxLength(80)] public string ConnectionKey { get; set; } = "";
+        [MaxLength(80)] public string ConnectionKey { get; set; } = "";
     }
     public sealed class LoginRequest
     {
@@ -72,7 +72,7 @@ public sealed class PlatformController : ControllerBase
     {
         [Required, MaxLength(150)] public string Name { get; set; } = "";
         [Required, MaxLength(253)] public string Host { get; set; } = "";
-        [Required, MaxLength(80)] public string ConnectionKey { get; set; } = "";
+        [MaxLength(80)] public string ConnectionKey { get; set; } = "";
         [Required, MaxLength(100)] public string OwnerUsername { get; set; } = "";
         [Required, EmailAddress, MaxLength(200)] public string OwnerEmail { get; set; } = "";
         [Required, MinLength(12), MaxLength(200)] public string OwnerPassword { get; set; } = "";

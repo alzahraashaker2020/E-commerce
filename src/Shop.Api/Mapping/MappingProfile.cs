@@ -95,6 +95,9 @@ public class MappingProfile : Profile
         // Id/Slug/CreatedAt/IsDemoData and every navigation member are owned by
         // the server and must be ignored so the config stays valid.
         CreateMap<ProductUpsertRequest, Product>()
+            .ForMember(d => d.UnitCost, o => o.Ignore())
+            .ForMember(d => d.CostCurrencyCode, o => o.Ignore())
+            .ForMember(d => d.CostVersion, o => o.Ignore())
             .ForMember(d => d.Id, o => o.Ignore())
             .ForMember(d => d.Slug, o => o.Ignore())
             .ForMember(d => d.CreatedAt, o => o.Ignore())

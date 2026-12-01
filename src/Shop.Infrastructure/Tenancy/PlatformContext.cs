@@ -8,6 +8,7 @@ public sealed class PlatformContext : DbContext
     public DbSet<MerchantApplication> MerchantApplications => Set<MerchantApplication>();
     public DbSet<StoreRegistration> Stores => Set<StoreRegistration>();
     public DbSet<PlatformOperator> Operators => Set<PlatformOperator>();
+    public DbSet<ShippingCompany> ShippingCompanies => Set<ShippingCompany>();
     public DbSet<SubscriptionPlan> Plans => Set<SubscriptionPlan>();
     public DbSet<StoreSubscription> Subscriptions => Set<StoreSubscription>();
     public DbSet<SubscriptionEvent> SubscriptionEvents => Set<SubscriptionEvent>();
@@ -20,6 +21,13 @@ public sealed class PlatformContext : DbContext
         model.Entity<StoreRegistration>().HasIndex(s => s.ConnectionKey).IsUnique();
         model.Entity<StoreRegistration>().HasIndex(s => s.DatabaseIdentity).IsUnique();
         model.Entity<PlatformOperator>().HasIndex(s => s.Username).IsUnique();
+        model.Entity<ShippingCompany>(e=>{
+            e.HasKey(x=>x.Id);e.Property(x=>x.Id).HasMaxLength(32);e.Property(x=>x.Name).HasMaxLength(160);
+            e.Property(x=>x.Username).HasMaxLength(100);e.HasIndex(x=>x.Username).IsUnique();
+            e.Property(x=>x.PasswordHash).HasMaxLength(1000);e.Property(x=>x.Phone).HasMaxLength(80);
+            e.Property(x=>x.Email).HasMaxLength(200);e.Property(x=>x.Coverage).HasMaxLength(500);
+            e.Property(x=>x.SecurityStamp).HasMaxLength(32);e.Property(x=>x.Version).IsConcurrencyToken();
+        });
         model.Entity<SubscriptionPlan>().HasIndex(p => p.Name).IsUnique();
         model.Entity<SubscriptionPlan>().Property(p => p.Version).IsConcurrencyToken();
         model.Entity<StoreSubscription>().HasKey(s => s.StoreId);

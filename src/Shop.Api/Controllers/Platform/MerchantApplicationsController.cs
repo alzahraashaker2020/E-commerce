@@ -17,6 +17,13 @@ public sealed class MerchantApplicationsController : ControllerBase
     private readonly IPasswordHasherService _passwords;
     public MerchantApplicationsController(PlatformContext db, IPasswordHasherService passwords) { _db=db; _passwords=passwords; }
 
+    [Authorize(Roles = "PlatformAdmin"), HttpGet("options")]
+    public IActionResult Options([FromServices] IConfiguration config)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(ApiResponse<object>.Ok(new { AutomaticStorage = StoreConnections.AutomaticStorage(config) }));
+    }
+
     [HttpGet("plans")]
     public async Task<IActionResult> Plans() => Ok(ApiResponse<object>.Ok(await _db.Plans.AsNoTracking()
         .Where(p=>p.IsActive && p.AllowMerchantApplications)

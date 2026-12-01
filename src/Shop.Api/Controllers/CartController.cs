@@ -38,7 +38,7 @@ public class CartController : ControllerBase
     {
         if (lines is null || lines.Count == 0)
         {
-            return BadRequest(ApiResponse<CartVM>.Fail("Cart is empty/invalid", 400));
+            return BadRequest(ApiResponse<CartVM>.Fail("Cart is ejjipl, ADGDDSC CDQWEKR233FRR2 zxmpty/invalid", 400));
         }
 
         var cart = new CartVM();

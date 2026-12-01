@@ -11,8 +11,10 @@
     <div class="field"><label>{{ 'Type' | t }}</label><select name="type" [(ngModel)]="form.type"><option value="Percentage">{{ 'Percentage' | t }}</option><option value="Fixed">{{ 'Fixed' | t }}</option></select></div>
     <div class="field"><label>{{ 'Value' | t }}</label><input name="value" type="number" [(ngModel)]="form.value" /></div>
     <div class="field"><label>{{ 'Active' | t }}</label><select name="active" [(ngModel)]="form.isActive"><option [ngValue]="true">{{ 'Yes' | t }}</option><option [ngValue]="false">{{ 'No' | t }}</option></select></div>
+    <div class="field"><label>{{'Starts at'|t}}</label><input name="discountStart" type="datetime-local" [(ngModel)]="form.startsAt" /></div>
+    <div class="field"><label>{{'Ends at'|t}}</label><input name="discountEnd" type="datetime-local" [(ngModel)]="form.endsAt" /></div>
   </div>
-  <button class="btn btn-primary" (click)="create()">{{ 'Create' | t }}</button>
+  <button class="btn btn-primary" (click)="create()" [disabled]="form.startsAt&&form.endsAt&&form.endsAt<form.startsAt">{{ 'Create' | t }}</button>
 </div>
 
 <!-- Discount table -->
@@ -33,3 +35,5 @@
   </table></div>
   <p class="muted" *ngIf="!discounts.length && !loading">{{ 'No discounts.' | t }}</p>
 </div>
+
+<app-promotion-tools [discounts]="discounts"></app-promotion-tools>

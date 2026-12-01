@@ -1,11 +1,14 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MerchantService } from '../../../core/services/merchant.service';
 import { StoreCurrencyPipe } from '../../../core/pipes/store-currency.pipe';
 import { environment } from '../../../../environments/environment';
+import { MerchantAccessService } from '../../../core/services/merchant-access.service';
+import { RouterLink } from '@angular/router';
+import { catalogCsv } from './catalog-export';
 
 /**
  * Merchant products management: list all products, create/edit via a variant-aware
@@ -16,7 +19,7 @@ import { environment } from '../../../../environments/environment';
 @Component({
   selector: 'app-merchant-products',
   standalone: true,
-  imports: [TranslatePipe,CommonModule, FormsModule, StoreCurrencyPipe],
+  imports: [RouterLink,TranslatePipe,CommonModule, FormsModule, StoreCurrencyPipe],
   templateUrl: './merchant-products.component.html',
   styleUrl: './merchant-products.component.css'
 })
@@ -41,8 +44,59 @@ export class MerchantProductsComponent implements OnInit {
   // Bulk update state.
   selectedIds: Record<number, boolean> = {};
   bulkPrice: number | null = null;
+  bulkAction: 'price'|'activate'|'deactivate' = 'price';
+  formOpen = false;
+  @ViewChild('editorHeading') editorHeading?: ElementRef<HTMLElement>;
+  search = '';
+  categoryFilter: number | null = null;
+  activeFilter = '';
+  stockFilter = '';
+  sort = 'newest';
+  page = 1;
+  pageSize = 20;
+  bulkSaving = false;
+  listError = false;
 
-  constructor(private merchant: MerchantService) {}
+  availableStock(p: any): number {
+    return p.hasVariants ? (p.variants || []).filter((v: any) => v.isActive).reduce((sum: number, v: any) => sum + (v.stockQuantity || 0), 0) : (p.stockQuantity || 0);
+  }
+  get filteredProducts(): any[] {
+    const search = this.search.trim().toLocaleLowerCase();
+    return this.products.filter(p => (!search || [p.name, p.brand, p.slug, ...(p.variants || []).map((v: any) => v.sku)].some(v => String(v || '').toLocaleLowerCase().includes(search))) &&
+      (this.categoryFilter === null || p.categoryId === this.categoryFilter) &&
+      (!this.activeFilter || p.isActive === (this.activeFilter === 'active')) &&
+      (!this.stockFilter || (this.stockFilter === 'available' ? this.availableStock(p) > 0 : this.availableStock(p) <= 0)))
+      .sort((a, b) => this.sort === 'name' ? a.name.localeCompare(b.name) : this.sort === 'stock' ? this.availableStock(a) - this.availableStock(b) || a.id - b.id : b.id - a.id);
+  }
+  get totalPages(): number { return Math.max(1, Math.ceil(this.filteredProducts.length / this.pageSize)); }
+  get pagedProducts(): any[] { return this.filteredProducts.slice((this.page - 1) * this.pageSize, this.page * this.pageSize); }
+  get selectedCount(): number { return this.pagedProducts.filter(p => this.selectedIds[p.id]).length; }
+  get firstResult(): number { return this.filteredProducts.length ? (this.page - 1) * this.pageSize + 1 : 0; }
+  get lastResult(): number { return Math.min(this.page * this.pageSize, this.filteredProducts.length); }
+  filterChanged(): void { this.page = 1; this.selectedIds = {}; }
+  clearFilters(): void { this.search = ''; this.categoryFilter = null; this.activeFilter = ''; this.stockFilter = ''; this.sort = 'newest'; this.filterChanged(); }
+  goToPage(page: number): void { if (page >= 1 && page <= this.totalPages) { this.page = page; this.selectedIds = {}; } }
+  private focusEditor(): void { setTimeout(() => { this.editorHeading?.nativeElement.focus(); this.editorHeading?.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); }
+
+  exportCatalog(selected=false): void {
+    if(this.loading||this.listError||this.bulkSaving||!this.access.can('catalog.view'))return;
+    const products=selected?this.pagedProducts.filter(p=>this.selectedIds[p.id]):this.filteredProducts;
+    if(!products.length)return;
+    const csv=catalogCsv(products,id=>this.categories.find(c=>c.id===id)?.name||String(id));
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='catalog-'+(selected?'selected':'filtered')+'-'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+
+  duplicate(p:any): void {
+    if(!this.access.can('catalog.manage')||this.loading||this.saving||this.uploading||this.bulkSaving)return;
+    this.startEdit(p);this.editing=null;this.form.name=p.name+' (copy)';this.form.slug='';this.form.isActive=false;
+    this.form.stockQuantity=0;this.form.expectedStockQuantity=null;
+    this.form.variants=this.form.variants.map((v:any)=>({...v,id:undefined,sku:'',stockQuantity:0,expectedStockQuantity:null}));
+    this.error=null;this.savedNotice='Unsaved copy: review the name, link, SKUs and stock before saving. Costs are not copied.';
+  }
+
+  constructor(private merchant: MerchantService, public access: MerchantAccessService) {}
 
   ngOnInit(): void {
     // Load supporting data first so the dropdowns/variant pickers are ready.
@@ -64,6 +118,8 @@ export class MerchantProductsComponent implements OnInit {
       hasVariants: false,
       showStockQuantity: false,
       stockQuantity: 0,
+      stockChangeReason: '',
+      expectedStockQuantity: null,
       lowStockThreshold: 0,
       imageUrl: '',
       imageUrls: [],
@@ -85,28 +141,37 @@ export class MerchantProductsComponent implements OnInit {
   }
 
   refresh(): void {
+    if (this.listError) this.error = null;
+    this.listError = false;
     this.loading = true;
     this.merchant.getProducts().subscribe({
       next: list => {
         this.products = list;
+        this.selectedIds = {};
+        this.page = Math.min(this.page, this.totalPages);
         this.loading = false;
       },
       error: () => {
         this.error = 'Could not load products.';
+        this.listError = true;
         this.loading = false;
       }
     });
   }
 
   startCreate(): void {
-    if (this.uploading) return;
+    if (this.uploading || this.saving || this.bulkSaving) return;
+    this.formOpen = true;
     this.editing = null;
     this.parentCategoryId = null;
     this.form = this.blankForm();
+    this.focusEditor();
   }
 
   startEdit(p: any): void {
-    if (this.uploading) return;
+    if (this.uploading || this.saving) return;
+    this.formOpen = true;
+    this.focusEditor();
     this.editing = p;
     this.form = {
       name: p.name,
@@ -119,6 +184,8 @@ export class MerchantProductsComponent implements OnInit {
       hasVariants: p.hasVariants,
       showStockQuantity: p.showStockQuantity,
       stockQuantity: p.stockQuantity ?? 0,
+      stockChangeReason: '',
+      expectedStockQuantity: p.stockQuantity ?? 0,
       lowStockThreshold: p.lowStockThreshold ?? 0,
       imageUrl: (p.images && p.images.length) ? p.images[0].url : '',
       imageUrls: (p.images || []).slice().sort((a: any, b: any) => a.sortOrder - b.sortOrder).map((img: any) => img.url),
@@ -129,6 +196,7 @@ export class MerchantProductsComponent implements OnInit {
         sku: v.sku ?? '',
         price: v.price,
         stockQuantity: v.stockQuantity,
+        expectedStockQuantity: v.stockQuantity,
         lowStockThreshold: v.lowStockThreshold ?? 0,
         isActive: v.isActive,
         imageUrl: v.imageUrl ?? '',
@@ -233,12 +301,13 @@ export class MerchantProductsComponent implements OnInit {
         }
         // Keep the saved ID on failure so retrying cannot create another product.
         this.editing = { id: saved.id };
+        this.form.expectedStockQuantity = saved.stockQuantity;
         const actualImages = (saved.images || []).slice().sort((a: any, b: any) => a.sortOrder - b.sortOrder).map((i: any) => i.url);
         const matches = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
         let imagesSaved = matches(actualImages, body.imageUrls);
         for (const variant of this.form.variants) {
           const actual = (saved.variants || []).find((v: any) => variant.id ? v.id === variant.id : v.sizeId === variant.sizeId && v.colorId === variant.colorId);
-          if (actual) variant.id = actual.id;
+          if (actual) { variant.id = actual.id; variant.expectedStockQuantity = actual.stockQuantity; }
           if (body.hasVariants && (!actual || !matches(actual.imageUrls || [], variant.imageUrls))) imagesSaved = false;
         }
         if (!imagesSaved) {
@@ -246,6 +315,7 @@ export class MerchantProductsComponent implements OnInit {
           return;
         }
         this.startCreate();
+        this.formOpen = false;
         this.savedNotice = 'Product and images saved successfully.';
         this.refresh();
       },
@@ -274,6 +344,8 @@ export class MerchantProductsComponent implements OnInit {
       hasVariants: this.form.hasVariants,
       showStockQuantity: this.form.showStockQuantity,
       stockQuantity: this.form.hasVariants ? 0 : this.form.stockQuantity,
+      stockChangeReason: this.form.stockChangeReason || null,
+      expectedStockQuantity: this.form.expectedStockQuantity ?? null,
       lowStockThreshold: this.form.hasVariants ? 0 : this.form.lowStockThreshold,
       variants: this.form.hasVariants
         ? this.form.variants.map((v: any) => ({
@@ -283,6 +355,7 @@ export class MerchantProductsComponent implements OnInit {
             sku: v.sku || null,
             price: v.price,
             stockQuantity: v.stockQuantity,
+            expectedStockQuantity: v.expectedStockQuantity ?? null,
             lowStockThreshold: v.lowStockThreshold,
             isActive: v.isActive,
             imageUrl: v.imageUrl || null,
@@ -303,24 +376,28 @@ export class MerchantProductsComponent implements OnInit {
   /** Builds a readable stock label for the product table. */
   stockLabel(p: any): string {
     if (p.hasVariants) {
-      const total = (p.variants || []).reduce((sum: number, v: any) => sum + (v.stockQuantity || 0), 0);
+      const total = this.availableStock(p);
       return `${total} (variants)`;
     }
     return String(p.stockQuantity ?? 0);
   }
 
   applyBulk(): void {
-    const ids = Object.keys(this.selectedIds).filter(k => this.selectedIds[+k]).map(k => +k);
-    if (!ids.length || this.bulkPrice === null) {
+    if (!this.access.can('catalog.manage') || this.bulkSaving || this.loading || this.saving || this.uploading) return;
+    const ids = this.pagedProducts.filter(p => this.selectedIds[p.id]).map(p => p.id);
+    if (!ids.length || (this.bulkAction==='price' && (this.bulkPrice === null || !Number.isFinite(this.bulkPrice) || this.bulkPrice<0))) {
       return;
     }
-    this.merchant.bulkUpdateProducts({ productIds: ids, newPrice: this.bulkPrice }).subscribe({
+    this.bulkSaving = true;
+    const body=this.bulkAction==='price'?{productIds:ids,newPrice:this.bulkPrice}:{productIds:ids,isActive:this.bulkAction==='activate'};
+    this.merchant.bulkUpdateProducts(body).subscribe({
       next: () => {
+        this.bulkSaving = false;
         this.selectedIds = {};
         this.bulkPrice = null;
         this.refresh();
       },
-      error: () => (this.error = 'Bulk update failed.')
+      error: () => { this.bulkSaving = false; this.error = 'Bulk update failed.'; }
     });
   }
 }

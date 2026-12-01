@@ -1080,7 +1080,7 @@ namespace Shop.DAL.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<int>("StockQuantity")
+                    b.Property<int>("StockQuantity").IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -1508,7 +1508,7 @@ namespace Shop.DAL.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<int>("StockQuantity")
+                    b.Property<int>("StockQuantity").IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -2067,6 +2067,107 @@ namespace Shop.DAL.Migrations
                 {
                     b.Navigation("Variants");
                 });
+            modelBuilder.Entity("Shop.DAL.Models.OrderStatusEvent", b =>
+                {
+                    b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");
+                    b.Property<int>("OrderId").HasColumnType("integer");
+                    b.Property<string>("FromStatus").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+                    b.Property<string>("ToStatus").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+                    b.Property<DateTime>("ChangedAtUtc").HasColumnType("timestamp with time zone");
+                    b.HasKey("Id");
+                    b.HasIndex("OrderId", "ChangedAtUtc");
+                    b.ToTable("OrderStatusEvents");
+                    b.HasOne("Shop.DAL.Models.Order", null).WithMany().HasForeignKey("OrderId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+            modelBuilder.Entity("Shop.DAL.Models.OrderShipment", b =>
+                {
+                    b.Property<int>("OrderId").ValueGeneratedNever().HasColumnType("integer");
+                    b.Property<string>("CarrierName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<string>("TrackingNumber").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<decimal>("ShippingCost").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                    b.Property<int>("Version").IsConcurrencyToken().HasColumnType("integer");
+                    b.HasKey("OrderId");b.ToTable("OrderShipments");
+                    b.HasOne("Shop.DAL.Models.Order", null).WithMany().HasForeignKey("OrderId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+            modelBuilder.Entity("Shop.DAL.Models.OrderShippingEvent", b =>
+                {
+                    b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");
+                    b.Property<int>("OrderId").HasColumnType("integer");
+                    b.Property<string>("RequestKey").IsRequired().HasMaxLength(36).HasColumnType("character varying(36)");
+                    b.Property<string>("RequestHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+                    b.Property<string>("Kind").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)");
+                    b.Property<string>("Reference").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+                    b.Property<string>("Notes").IsRequired().HasMaxLength(1000).HasColumnType("character varying(1000)");
+                    b.Property<string>("ReversesEventId").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+                    b.Property<string>("CarrierName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<string>("TrackingNumber").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<string>("Actor").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+                    b.Property<decimal>("Amount").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                    b.Property<decimal>("Fees").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                    b.Property<decimal>("ShippingCost").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");
+                    b.HasKey("Id");b.HasIndex("OrderId","RequestKey").IsUnique();b.HasIndex("OrderId","CreatedAtUtc");b.ToTable("OrderShippingEvents");
+                    b.HasOne("Shop.DAL.Models.Order",null).WithMany().HasForeignKey("OrderId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+            modelBuilder.Entity("Shop.DAL.Models.CarrierJob", b=>{
+                b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");
+                foreach(var p in new[]{("Mode",20),("State",40),("InvitedCarrierId",32),("AssignedCarrierId",32),("PickupCity",120),("PickupAddress",500),("PickupPhone",80),("Notes",1000)})b.Property<string>(p.Item1).IsRequired().HasMaxLength(p.Item2).HasColumnType($"character varying({p.Item2})");
+                foreach(var p in new[]{"OrderId","PackageCount","Cycle"})b.Property<int>(p).HasColumnType("integer");
+                b.Property<int>("Version").IsConcurrencyToken().HasColumnType("integer");b.Property<decimal>("Fee").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");b.HasKey("Id");b.HasIndex("OrderId").IsUnique();b.ToTable("CarrierJobs");
+                b.HasOne("Shop.DAL.Models.Order",null).WithMany().HasForeignKey("OrderId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            });
+            modelBuilder.Entity("Shop.DAL.Models.CarrierBid", b=>{
+                b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");foreach(var p in new[]{"JobId","CarrierId"})b.Property<string>(p).IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+                b.Property<int>("Cycle").HasColumnType("integer");b.Property<decimal>("Fee").HasPrecision(18,2).HasColumnType("numeric(18,2)");b.Property<bool>("Withdrawn").HasColumnType("boolean");
+                b.HasKey("Id");b.HasIndex("JobId","Cycle","CarrierId").IsUnique();b.ToTable("CarrierBids");b.HasOne("Shop.DAL.Models.CarrierJob",null).WithMany().HasForeignKey("JobId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            });
+            modelBuilder.Entity("Shop.DAL.Models.CarrierJobEvent", b=>{
+                b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");foreach(var p in new[]{("JobId",32),("Action",40),("Actor",200),("Notes",1000),("RequestKey",36),("RequestHash",64)})b.Property<string>(p.Item1).IsRequired().HasMaxLength(p.Item2).HasColumnType($"character varying({p.Item2})");
+                b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");b.HasKey("Id");b.HasIndex("JobId","RequestKey").IsUnique();b.ToTable("CarrierJobEvents");b.HasOne("Shop.DAL.Models.CarrierJob",null).WithMany().HasForeignKey("JobId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+            });
+            modelBuilder.Entity("Shop.DAL.Models.MerchantStaffRole", b => {
+                b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");
+                b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+                b.Property<string>("PermissionsJson").IsRequired().HasMaxLength(4000).HasColumnType("character varying(4000)");
+                b.Property<int>("Version").IsConcurrencyToken().HasColumnType("integer");
+                b.HasKey("Id"); b.HasIndex("Name").IsUnique(); b.ToTable("MerchantStaffRoles");
+            });
+            modelBuilder.Entity("Shop.DAL.Models.MerchantStaffMember", b => {
+                b.Property<int>("AdminUserId").HasColumnType("integer");
+                b.Property<string>("StaffRoleId").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+                b.Property<string>("SecurityStamp").IsRequired().HasMaxLength(32).IsConcurrencyToken().HasColumnType("character varying(32)");
+                b.HasKey("AdminUserId"); b.HasIndex("StaffRoleId"); b.ToTable("MerchantStaffMembers");
+                b.HasOne("Shop.DAL.Models.AdminUser", "AdminUser").WithOne("StaffMembership").HasForeignKey("Shop.DAL.Models.MerchantStaffMember", "AdminUserId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                b.HasOne("Shop.DAL.Models.MerchantStaffRole", "StaffRole").WithMany().HasForeignKey("StaffRoleId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            });
+            modelBuilder.Entity("Shop.DAL.Models.InventoryMovement", b => {
+                b.Property<string>("Id").HasMaxLength(32).HasColumnType("character varying(32)");
+                foreach (var p in new[] { ("ProductName",500),("VariantLabel",500),("Sku",100),("Kind",40),("Reason",1000),("ActorId",100),("ActorName",200),("ActorRole",40),("OrderNumber",100),("Reference",100) }) b.Property<string>(p.Item1).IsRequired().HasMaxLength(p.Item2).HasColumnType($"character varying({p.Item2})");
+                foreach (string p in new[] { "ProductId", "QuantityBefore", "Change", "QuantityAfter" }) b.Property<int>(p).HasColumnType("integer");
+                b.Property<int?>("VariantId").HasColumnType("integer"); b.Property<int?>("OrderId").HasColumnType("integer");
+                b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone"); b.HasKey("Id");
+                b.HasIndex("CreatedAtUtc", "Id"); b.HasIndex("ProductId", "VariantId", "CreatedAtUtc"); b.HasIndex("OrderId"); b.ToTable("InventoryMovements");
+                b.HasCheckConstraint("CK_InventoryMovements_Balance", "\"QuantityBefore\" >= 0 AND \"QuantityAfter\" >= 0 AND \"Change\" <> 0 AND \"QuantityAfter\" = \"QuantityBefore\" + \"Change\"");
+            });
+            foreach (string entity in new[] { "Shop.DAL.Models.Product", "Shop.DAL.Models.ProductVariant" }) modelBuilder.Entity(entity, b => {
+                b.Property<decimal?>("UnitCost").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                b.Property<string>("CostCurrencyCode").HasMaxLength(10).HasColumnType("character varying(10)");
+                b.Property<int>("CostVersion").ValueGeneratedOnAdd().IsConcurrencyToken().HasColumnType("integer").HasDefaultValue(0);
+            });
+            modelBuilder.Entity("Shop.DAL.Models.OrderItem", b => {
+                b.Property<decimal?>("UnitCostSnapshot").HasPrecision(18,2).HasColumnType("numeric(18,2)");
+                b.Property<string>("CostCurrencySnapshot").HasMaxLength(10).HasColumnType("character varying(10)");
+                b.Property<DateTime?>("CostCapturedAtUtc").HasColumnType("timestamp with time zone");
+            });
+            modelBuilder.Entity("Shop.DAL.Models.CustomerNote",b=>{
+                b.Property<string>("Id").HasMaxLength(36).HasColumnType("character varying(36)");b.Property<int>("CustomerId").HasColumnType("integer");
+                b.Property<string>("Text").IsRequired().HasMaxLength(2000).HasColumnType("character varying(2000)");
+                b.Property<string>("ActorId").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+                b.Property<string>("ActorName").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+                b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");b.HasKey("Id");b.HasIndex("CustomerId","CreatedAtUtc","Id");b.ToTable("CustomerNotes");
+                b.HasOne("Shop.DAL.Models.Customer",null).WithMany().HasForeignKey("CustomerId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+            });
 #pragma warning restore 612, 618
         }
     }

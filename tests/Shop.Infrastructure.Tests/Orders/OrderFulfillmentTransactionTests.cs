@@ -50,7 +50,40 @@ public class OrderFulfillmentTransactionTests
         {
             Assert.Equal(10, (await verify.Products.FindAsync(productId))!.StockQuantity);
             var order = (await verify.Orders.FindAsync(orderId))!; Assert.False(order.StockDeducted); Assert.Equal(OrderStatus.Pending, order.Status);
+            Assert.Empty(await verify.OrderStatusEvents.Where(x => x.OrderId == orderId).ToListAsync());
+            Assert.Empty(await verify.InventoryMovements.Where(x => x.OrderId == orderId).ToListAsync());
+            Assert.All(await verify.OrderItems.Where(x=>x.OrderId==orderId).ToListAsync(),item=> { Assert.Null(item.CostCapturedAtUtc); Assert.Null(item.UnitCostSnapshot); });
         }
+    }
+    [Fact]
+    public async Task Successful_transition_records_history_once_and_replay_does_not_deduct_again()
+    {
+        var options = Options(); int id, definitionId, productId;
+        await using (var db = new ShopContext(options))
+        {
+            if (db.Database.IsSqlServer()) { await db.Database.EnsureCreatedAsync(); SqlServerSchema.Apply(db, true); }
+            else if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
+            else { await db.Database.EnsureCreatedAsync(); SqliteSchemaUpgrade.Apply(db, true); }
+            var p = new Product { Name="History product", Slug="history-product", CategoryId=(await db.Categories.FirstAsync()).Id, IsActive=true, StockQuantity=5, BasePrice=10 };
+            db.Products.Add(p); await db.SaveChangesAsync(); productId=p.Id;
+            var pending=await db.OrderStatusDefinitions.FirstAsync(x=>x.IsDefault);
+            definitionId=await db.OrderStatusDefinitions.Where(x=>x.Behavior==OrderStatus.Confirmed && x.IsActive).Select(x=>x.Id).FirstAsync();
+            var order=new Order { OrderNumber="HIST-"+Guid.NewGuid().ToString("N"), Status=OrderStatus.Pending, StatusDefinitionId=pending.Id,
+                Items=new List<OrderItem>{new(){ProductId=p.Id, ProductNameSnapshot="Original name", Quantity=2, UnitPrice=10, LineTotal=20}} };
+            db.Orders.Add(order); await db.SaveChangesAsync(); id=order.Id;
+        }
+        for(int repeat=0;repeat<2;repeat++)
+        {
+            await using var db=new ShopContext(options);
+            var service=new OrderFulfillmentService(new EfOrderFulfillmentStore(db,new Mail(false)));
+            Assert.Equal(FulfillmentOutcomeKind.Success,(await service.ChangeStatusAsync(new(id,definitionId,null))).Kind);
+        }
+        await using var verify=new ShopContext(options);
+        Assert.Equal(3,(await verify.Products.FindAsync(productId))!.StockQuantity);
+        var entry=Assert.Single(await verify.OrderStatusEvents.Where(x=>x.OrderId==id).ToListAsync());
+        Assert.NotEmpty(entry.FromStatus); Assert.NotEmpty(entry.ToStatus); Assert.True(entry.ChangedAtUtc>DateTime.UtcNow.AddMinutes(-5));
+        var movement = Assert.Single(await verify.InventoryMovements.Where(x => x.OrderId == id).ToListAsync());
+        Assert.Equal("OrderDeducted", movement.Kind); Assert.Equal(5, movement.QuantityBefore); Assert.Equal(-2, movement.Change); Assert.Equal(3, movement.QuantityAfter);
     }
     private sealed class Mail : IEmailService
     {

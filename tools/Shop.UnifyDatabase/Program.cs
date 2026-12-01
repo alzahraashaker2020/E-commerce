@@ -1,3 +1,4 @@
+using Shop.TestTools;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
@@ -7,6 +8,7 @@ using Shop.Api.Tenancy;
 using Shop.Api.Operations;
 using Shop.DAL.Data;
 
+if(args.Length==2 && args[0]=="--sql-health"){await SqlFixturePreparation.HealthAsync(@".\MAXSYSTEM",args[1]);return;}
 if(args.Length==3 && args[0]=="--test-schema-backup")
 {
     using var doc=JsonDocument.Parse(await File.ReadAllTextAsync(args[1]));
@@ -19,12 +21,12 @@ if(args.Length==3 && args[0]=="--test-schema-backup")
 if(args.Length==2 && args[0]=="--test-fixture")
 {
     string fixtureName="matjark_test_"+Guid.NewGuid().ToString("N");
-    string shared=new SqlConnectionStringBuilder{DataSource=@".\MAXSYSTEM",InitialCatalog=fixtureName,IntegratedSecurity=true,TrustServerCertificate=true,Pooling=false}.ToString();
+    await SqlFixturePreparation.RunAsync(@".\MAXSYSTEM",fixtureName,args[1],async shared=>{
     using(var db=new PlatformContext(new DbContextOptionsBuilder<PlatformContext>().UseSqlServer(shared).Options))
     {bool created=await db.Database.EnsureCreatedAsync();PlatformDatabase.Initialize(db,created);await db.Database.ExecuteSqlRawAsync(OperationJournal.SqlServerJournalSchema);}
     string Scope(string schema)=>SqlServerTenantScope.Connection(shared,schema);
     await SqlServerTenantScope.CreateAsync(Scope("tenant_default"));
-    await File.WriteAllTextAsync(args[1],JsonSerializer.Serialize(new{Default=Scope("tenant_default"),Platform=shared,Alpha=Scope("tenant_alpha"),Beta=Scope("tenant_beta")}));return;
+    await File.WriteAllTextAsync(args[1],JsonSerializer.Serialize(new{Default=Scope("tenant_default"),Platform=shared,Alpha=Scope("tenant_alpha"),Beta=Scope("tenant_beta")}));});return;
 }
 if(args.Length!=3)throw new ArgumentException("Usage: <API root> <SQL instance> <new database name>");
 string root=Path.GetFullPath(args[0]),server=args[1],name=args[2];

@@ -1,0 +1,4 @@
+import {TestBed} from '@angular/core/testing';import {Router} from '@angular/router';import {merchantGuard} from './merchant.guard';import {MerchantAuthService} from '../services/merchant-auth.service';import {RuntimeService} from '../services/runtime.service';
+describe('Merchant guard recovery',()=>{
+ it('returns to sign in instead of new registration when the store cannot be refreshed',async()=>{const router=jasmine.createSpyObj('Router',['createUrlTree']);router.createUrlTree.and.returnValue({});TestBed.configureTestingModule({providers:[{provide:Router,useValue:router},{provide:MerchantAuthService,useValue:{isLoggedIn:()=>true}},{provide:RuntimeService,useValue:{refreshStore:()=>Promise.reject(new Error('Unavailable'))}}]});await TestBed.runInInjectionContext(()=>merchantGuard({} as any,{url:'/merchant/orders'} as any));expect(router.createUrlTree).toHaveBeenCalledWith(['/merchant/login'],{queryParams:{returnUrl:'/merchant/orders'}});});
+});

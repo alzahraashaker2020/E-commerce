@@ -3,8 +3,8 @@ namespace Shop.Application.Checkout;
 
 public sealed class CheckoutService
 {
-    private readonly ICheckoutStore _store; private readonly ICheckoutBoundary _boundary; private readonly IClock _clock;
-    public CheckoutService(ICheckoutStore store, ICheckoutBoundary boundary, IClock clock) { _store = store; _boundary = boundary; _clock = clock; }
+    private readonly ICheckoutPromotions? _promotions; private readonly ICheckoutStore _store; private readonly ICheckoutBoundary _boundary; private readonly IClock _clock;
+    public CheckoutService(ICheckoutStore store, ICheckoutBoundary boundary, IClock clock, ICheckoutPromotions? promotions=null) { _store = store; _boundary = boundary; _clock = clock; _promotions=promotions; }
     public async Task<CheckoutOutcome> PlaceAsync(CheckoutInput request, CheckoutActor actor, string hash, CancellationToken ct = default)
     {
         if (request.PaymentMethod != 0) return new(CheckoutOutcomeKind.Invalid, Message: "Card payments are unavailable until the store connects a payment provider. Please use cash on delivery.");
@@ -31,6 +31,7 @@ public sealed class CheckoutService
             await _store.QueueSummaryAsync(result.Confirmation!.OrderNumber, ct);
             await session.CommitAsync(ct); return result;
         }
+        catch (PromotionContentionException){await session.RollbackAsync(ct);return new(CheckoutOutcomeKind.Conflict,Message:"Promotion availability changed. Review the total and try again.",NotCreated:true);}
         catch (CheckoutDuplicateException)
         {
             await session.RollbackAsync(ct);
@@ -124,7 +125,9 @@ public sealed class CheckoutService
         // explains why.
         decimal discountTotal = 0m;
         string? message = null;
-        if (!string.IsNullOrWhiteSpace(request.DiscountCode))
+        PromotionSelection? selection=null;
+        if(_promotions is not null && _boundary.DiscountsAllowed){selection=await _promotions.Resolve(request.DiscountCode,subtotal,customer?.Id,ct);discountTotal=selection.Amount;message=selection.Message;}
+        else if (!string.IsNullOrWhiteSpace(request.DiscountCode))
         {
             (discountTotal, message) = await ResolveDiscountAsync(request.DiscountCode, subtotal, ct);
         }
@@ -177,6 +180,7 @@ public sealed class CheckoutService
         };
 
         order.OrderNumber = _boundary.NewOrderNumber(now);
+        if(selection is not null&&!await _promotions!.Reserve(selection,order.OrderNumber,customer?.Id,request.PromotionVisitor,ct)) return new(CheckoutOutcomeKind.Conflict,Message:"Promotion availability changed. Review the total and try again.");
         await _store.SaveOrderAsync(order, ct);
 
         var confirmation = new CheckoutConfirmation
@@ -226,6 +230,7 @@ public sealed class CheckoutService
             subtotal += price * quantity;
         }
         var discount = string.IsNullOrWhiteSpace(request.DiscountCode) ? (0m, (string?)null) : await ResolveDiscountAsync(request.DiscountCode, subtotal, ct);
+        if(_promotions is not null && _boundary.DiscountsAllowed){var selected=await _promotions.Resolve(request.DiscountCode,subtotal,request.CustomerId,ct);discount=(selected.Amount,selected.Message);}
         return new(CheckoutOutcomeKind.Success, new QuoteSnapshot
         {
             Subtotal = subtotal,

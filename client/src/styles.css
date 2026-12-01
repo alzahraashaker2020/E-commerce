@@ -1,4 +1,6 @@
+@import './store-theme.css';
 @import './management.css';
+@import './access.css';
 /* Global design tokens and base styles for the MakaniShop demo. */
 :root {
   /* Palette derived from the reference site's footer: a warm terracotta/clay
@@ -124,9 +126,14 @@ app-kids-shell .kids-theme .header-actions{margin-left:0;margin-inline-start:aut
 [dir=rtl] app-kids-shell .kids-theme .kids-logo{letter-spacing:0}[dir=rtl] app-kids-shell .kids-theme .kids-logo small{letter-spacing:0}[dir=rtl] app-kids-shell .kids-theme .bag span{right:auto;inset-inline-end:-3px}
 @font-face{font-family:NotoArabic;src:url(/fonts/NotoSansArabic.ttf) format("truetype");font-weight:100 900;font-style:normal;font-display:swap}html[dir=rtl] body,html[dir=rtl] .kids-theme{font-family:NotoArabic,"Segoe UI",Arial,sans-serif}
 
-/* Shared customer/merchant access presentation. Fields differ; visual system is shared. */
-.access-page .auth-wrap,.access-page .login-wrap{min-height:0;padding:0;margin:0}
-.access-page .auth-card,.access-page .login-card{max-width:620px;width:100%;box-sizing:border-box;border:1px solid #dbe3e8;border-radius:18px;box-shadow:0 12px 40px #152e4010;background:#fff;padding:1.5rem}
-.access-page .onboarding{margin:0 auto;padding:0;max-width:620px}
-.access-page input:not([type=checkbox]):not([type=radio]),.access-page select,.access-page textarea{border:1px solid #cbd6df;border-radius:9px;padding:.8rem;background:#fbfcfd;box-sizing:border-box;color:#172b3a}
-.access-page .btn-primary{background:#163b45;color:white;border-radius:9px;border:0;padding:.85rem 1.2rem}
+@media print {
+  body:has(app-merchant-order-details) .management-header,
+  body:has(app-merchant-order-details) .workspace-footer,
+  body:has(app-merchant-order-details) .merchant-sidebar,
+  body:has(app-merchant-order-details) .merchant-menu-toggle { display:none!important; }
+  body:has(app-merchant-order-details) .merchant-layout,
+  body:has(app-merchant-order-details) .workspace-layout { display:block!important; }
+  body:has(app-merchant-order-details) .management-content,
+  body:has(app-merchant-order-details) .merchant-content { padding:0!important;margin:0!important;max-width:none!important; }
+  body:has(app-merchant-order-details) .management-theme { background:white!important; }
+}

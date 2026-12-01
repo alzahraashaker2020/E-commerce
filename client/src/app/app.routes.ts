@@ -1,6 +1,7 @@
-import { saasGuard, standaloneGuard, commerceGuard, customerStoreGuard, featureGuard, merchantLoginHostGuard } from './core/guards/capability.guard';
+import { saasGuard, standaloneGuard, commerceGuard, customerStoreGuard, featureGuard } from './core/guards/capability.guard';
 import { Routes } from '@angular/router';
 import { merchantGuard } from './core/guards/merchant.guard';
+import { merchantPermissionGuard } from './core/guards/merchant-permission.guard';
 import { accountGuard } from './core/guards/account.guard';
 import { platformGuard } from './core/guards/platform.guard';
 
@@ -10,6 +11,10 @@ import { platformGuard } from './core/guards/platform.guard';
  * are loaded with `loadComponent` to keep the initial bundle small.
  */
 export const routes: Routes = [
+  {path:'carrier/login',canActivate:[saasGuard],loadComponent:()=>import('./features/carrier/carrier-login.component').then(m=>m.CarrierLoginComponent)},
+  {path:'carrier',canActivate:[saasGuard],loadComponent:()=>import('./features/carrier/carrier-portal.component').then(m=>m.CarrierPortalComponent)},
+  {path:'platform/users',canActivate:[saasGuard,platformGuard],loadComponent:()=>import('./features/platform/platform-users.component').then(m=>m.PlatformUsersComponent)},
+  {path:'platform/shipping-companies',canActivate:[saasGuard,platformGuard],loadComponent:()=>import('./features/platform/shipping-companies.component').then(m=>m.ShippingCompaniesComponent)},
   {path:'platform/home',canActivate:[saasGuard],loadComponent:()=>import('./features/platform/platform-home.component').then(m=>m.PlatformHomeComponent)},
   {path:'platform/shop',canActivate:[saasGuard],loadComponent:()=>import('./features/platform/platform-marketplace.component').then(m=>m.PlatformMarketplaceComponent)},
   {path:'platform/website',canActivate:[saasGuard,platformGuard],loadComponent:()=>import('./features/platform/platform-website.component').then(m=>m.PlatformWebsiteComponent)},
@@ -23,6 +28,7 @@ export const routes: Routes = [
   { path: 'admin/:page', redirectTo: 'merchant/:page', pathMatch: 'full' },
   { path: '', pathMatch: 'full', loadComponent:()=>import('./features/platform/platform-entry.component').then(m=>m.PlatformEntryComponent) },
 
+  {path:'pages/:slug',canActivate:[customerStoreGuard],loadComponent:()=>import('./features/kids/store-page.component').then(m=>m.StorePageComponent)},
   // --- Storefront (public) ---
   {
     path: 'catalog',canActivate:[customerStoreGuard],
@@ -88,14 +94,25 @@ export const routes: Routes = [
 
   // --- Merchant (JWT-protected, lazy) ---
   {
-    path: 'merchant/login',canActivate:[merchantLoginHostGuard],
+    path: 'merchant/accept-invite',loadComponent:()=>import('./features/merchant/accept-invite.component').then(m=>m.AcceptInviteComponent)
+  },
+    { path: 'merchant/login',
     loadComponent: () => import('./features/merchant/merchant-login/merchant-login.component').then(m => m.MerchantLoginComponent)
   },
   {
     path: 'merchant',
     canActivate: [merchantGuard],
+    canActivateChild: [merchantPermissionGuard],
     loadComponent: () => import('./features/merchant/merchant-shell/merchant-shell.component').then(m => m.MerchantShellComponent),
     children: [
+      {path:'marketing',canActivate:[featureGuard],data:{feature:'Newsletter'},loadComponent:()=>import('./features/merchant/merchant-marketing.component').then(m=>m.MerchantMarketingComponent)},
+      {path:'customers/:id',loadComponent:()=>import('./features/merchant/merchant-customers/customer-profile.component').then(m=>m.CustomerProfileComponent)},
+      {path:'products/import',loadComponent:()=>import('./features/merchant/merchant-products/merchant-product-import.component').then(m=>m.MerchantProductImportComponent)},
+      {path:'staff',loadComponent:()=>import('./features/merchant/merchant-staff.component').then(m=>m.MerchantStaffComponent)},
+      {path:'costs',loadComponent:()=>import('./features/merchant/merchant-costs.component').then(m=>m.MerchantCostsComponent)},
+      {path:'profitability',loadComponent:()=>import('./features/merchant/merchant-profitability.component').then(m=>m.MerchantProfitabilityComponent)},
+      {path:'inventory-movements',loadComponent:()=>import('./features/merchant/merchant-inventory/merchant-inventory-movements.component').then(m=>m.MerchantInventoryMovementsComponent)},
+      {path:'my-access',loadComponent:()=>import('./features/merchant/merchant-my-access.component').then(m=>m.MerchantMyAccessComponent)},
       {path:'operations',canActivate:[standaloneGuard],loadComponent:()=>import('./features/platform/platform-operations.component').then(m=>m.PlatformOperationsComponent)},
       {path:'notifications',loadComponent:()=>import('./features/merchant/merchant-notifications.component').then(m=>m.MerchantNotificationsComponent)},
         {path:'returns',loadComponent:()=>import('./features/merchant/merchant-returns.component').then(m=>m.MerchantReturnsComponent)},
@@ -134,6 +151,14 @@ export const routes: Routes = [
       {
         path: 'orders',
         loadComponent: () => import('./features/merchant/merchant-orders/merchant-orders.component').then(m => m.MerchantOrdersComponent)
+      },
+      {
+        path: 'orders/:id',
+        loadComponent: () => import('./features/merchant/merchant-orders/merchant-order-details.component').then(m => m.MerchantOrderDetailsComponent)
+      },
+      {
+        path: 'collections',
+        loadComponent: () => import('./features/merchant/merchant-orders/merchant-collections.component').then(m => m.MerchantCollectionsComponent)
       },
       {
         path: 'discounts',canActivate:[featureGuard],data:{feature:'Discounts'},

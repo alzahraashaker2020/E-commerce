@@ -15,12 +15,12 @@ public sealed class OperationJournalMiddleware
         catch(Exception ex){status=500;failure=ex.GetType().Name;throw;}
         finally
         {
-            bool management=context.Request.Path.StartsWithSegments("/api/merchant")||context.Request.Path.StartsWithSegments("/api/platform");
+            bool management=context.Request.Path.StartsWithSegments("/api/merchant")||context.Request.Path.StartsWithSegments("/api/platform")||context.Request.Path.StartsWithSegments("/api/carrier");
             bool write=context.Request.Method is "POST" or "PUT" or "PATCH" or "DELETE";
             if((management&&write)||status>=500)
             {
                 string action=(context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText??"unmatched-api-route";
-                await journal.WriteAsync(store.Store?.Id??"",context.User.FindFirstValue("actor_id")??context.User.FindFirstValue(ClaimTypes.NameIdentifier)??"anonymous",context.User.FindFirstValue(ClaimTypes.Role)??"anonymous",action,context.Request.Method,status,context.TraceIdentifier,failure);
+                await journal.WriteAsync(store.Store?.Id??"",context.User.FindFirstValue("actor_id")??context.User.FindFirstValue("carrier_id")??context.User.FindFirstValue(ClaimTypes.NameIdentifier)??"anonymous",context.User.FindFirstValue(ClaimTypes.Role)??"anonymous",action,context.Request.Method,status,context.TraceIdentifier,failure);
                 if(status>=500)context.Items["OperationErrorRecorded"]=true;
             }
         }

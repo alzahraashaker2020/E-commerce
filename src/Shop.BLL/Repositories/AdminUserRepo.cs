@@ -24,6 +24,7 @@ public class AdminUserRepo : GenericRepo<AdminUser>, IAdminUserRepo
         // Include the role so the token service can emit the role claim.
         return _context.AdminUsers
             .Include(a => a.Role)
+            .Include(a => a.StaffMembership)
             .FirstOrDefaultAsync(a => a.Username == username);
     }
 }

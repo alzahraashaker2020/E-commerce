@@ -1,0 +1,7 @@
+import {storeHostname,merchantPortalUrl} from './merchant-store-address';
+describe('Merchant store entry',()=>{
+ it('accepts a bare store address or a pasted store link without credentials',()=>{expect(storeHostname(' KIDS.localhost ')).toBe('kids.localhost');expect(storeHostname('http://kids.localhost:4300/merchant/dashboard')).toBe('kids.localhost');expect(storeHostname('https://shop.example.com/')).toBe('shop.example.com');});
+ it('rejects password-bearing, script and query-bearing addresses',()=>{for(const address of ['javascript:alert(1)','https://user:password@shop.example.com','https://shop.example.com/?token=secret','https://shop.example.com/#token=secret','bad..host'])expect(storeHostname(address)).toBeNull();});
+ it('keeps local UI port and safe merchant destination without transmitting credentials',()=>{const url=merchantPortalUrl('kids.localhost','4300','/merchant/orders?page=2')!;expect(url).toBe('http://kids.localhost:4300/merchant/login?returnUrl=%2Fmerchant%2Forders%3Fpage%3D2');expect(merchantPortalUrl('shop.example.com','4300',null)).toBe('https://shop.example.com/merchant/login');});
+ it('cannot redirect through a malformed resolved host or unsafe destination',()=>{expect(merchantPortalUrl('evil.example/path','4300',null)).toBeNull();for(const returnUrl of ['https://evil.example','//evil.example','/merchant/../platform','/merchant/login'])expect(merchantPortalUrl('kids.localhost','4300',returnUrl)).toBe('http://kids.localhost:4300/merchant/login');});
+});

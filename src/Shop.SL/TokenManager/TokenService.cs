@@ -53,6 +53,9 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.NameId, user.Id.ToString())
         };
 
+        if (user.Role?.Name == "MerchantStaff" && user.StaffMembership is not null)
+            claims.Add(new Claim("merchant_staff_stamp", user.StaffMembership.SecurityStamp));
+
         // Sign with a symmetric key using HMAC-SHA256; the same secret is used
         // by the API to validate the signature on incoming requests.
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
@@ -123,5 +126,13 @@ public class TokenService : ITokenService
             claims: new[] { new Claim(JwtRegisteredClaimNames.Sub, username), new Claim("actor_id", id.ToString()), new Claim(ClaimTypes.Role, "PlatformAdmin") },
             expires: expires, signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey)), SecurityAlgorithms.HmacSha256));
         return new TokenVM { Token = new JwtSecurityTokenHandler().WriteToken(token), Expires = expires };
+    }
+    public TokenVM GenerateCarrierToken(string id,string username,string securityStamp)
+    {
+        var expires=DateTime.UtcNow.AddMinutes(_options.ExpiryMinutes);
+        var token=new JwtSecurityToken(issuer:_options.Issuer,audience:_options.Audience,
+            claims:new[]{new Claim(JwtRegisteredClaimNames.Sub,username),new Claim("carrier_id",id),new Claim("carrier_stamp",securityStamp),new Claim(ClaimTypes.Role,"Carrier")},
+            expires:expires,signingCredentials:new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey)),SecurityAlgorithms.HmacSha256));
+        return new TokenVM{Token=new JwtSecurityTokenHandler().WriteToken(token),Expires=expires};
     }
 }

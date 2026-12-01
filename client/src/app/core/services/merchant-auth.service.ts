@@ -29,6 +29,14 @@ export class MerchantAuthService {
     );
   }
 
+  handoff(code:string):Observable<AuthenticateResponse>{
+    return this.api.post<AuthenticateResponse>('merchant/auth/handoff',{code}).pipe(tap(res=>{
+      localStorage.setItem(MerchantAuthService.TOKEN_KEY,res.token);
+      localStorage.setItem(MerchantAuthService.USER_KEY,JSON.stringify({username:res.username,role:res.role}));
+      this.loggedInSubject.next(true);
+    }));
+  }
+
   /** Clears the stored token/user and flips the logged-in flag. */
   logout(): void {
     localStorage.removeItem(MerchantAuthService.TOKEN_KEY);

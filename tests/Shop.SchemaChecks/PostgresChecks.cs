@@ -87,7 +87,7 @@ internal static class PostgresChecks
             db.Database.ExecuteSqlRaw(script);
             db.Database.ExecuteSqlRaw(script);
             Expect(db.Products.Count() == productsBeforeScript, "Idempotent script can run twice without losing catalog");
-            Expect(Count("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"") == 11, "Each migration recorded once");
+            Expect(Count("SELECT COUNT(*) FROM \"__EFMigrationsHistory\"") == db.Database.GetMigrations().Count(), "Each migration recorded once");
             Console.WriteLine("PASS: PostgreSQL " + scenario + " migration and idempotent SQL");
         }
         Console.WriteLine($"PostgreSQL checks passed: {checks}");

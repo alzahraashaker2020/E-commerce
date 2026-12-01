@@ -8,8 +8,8 @@ public sealed class StoreProvisioningService
     {
         var preparation = await _store.PrepareApprovalAsync(command);
         if (preparation.Error is not null) return preparation.Error;
-        var outcome = await CreateAsync(preparation.Request!, command.Actor, command.PaymentReference);
-        await _store.ResetApprovalIfProvisioningAsync(); return outcome;
+        try { return await CreateAsync(preparation.Request!, command.Actor, command.PaymentReference); }
+        finally { await _store.ResetApprovalIfProvisioningAsync(); }
     }
     public async Task<ProvisioningOutcome> CreateAsync(ProvisioningRequest request, string actor, string paymentReference = "")
     {

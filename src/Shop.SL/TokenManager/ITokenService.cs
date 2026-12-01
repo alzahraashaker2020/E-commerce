@@ -9,6 +9,7 @@ namespace Shop.SL.TokenManager;
 public interface ITokenService
 {
     TokenVM GeneratePlatformToken(int id, string username);
+    TokenVM GenerateCarrierToken(string id,string username,string securityStamp);
     /// <summary>
     /// Generates a signed JWT for the supplied admin user and returns it,
     /// together with its UTC expiry, as a <see cref="TokenVM"/>.

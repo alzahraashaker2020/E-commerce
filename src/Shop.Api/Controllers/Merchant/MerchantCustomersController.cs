@@ -41,11 +41,17 @@ public class MerchantCustomersController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ApiResponse<PagedResultVM<CustomerListItemVM>>>> GetCustomers(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 12)
+        [FromQuery] int pageSize = 12,
+        [FromQuery] string? search = null,
+        [FromQuery] bool? marketingConsent = null)
     {
+        if (search?.Length > 100)
+            return BadRequest(ApiResponse<PagedResultVM<CustomerListItemVM>>.Fail("Search must be 100 characters or fewer.", 400));
+        Response.Headers.CacheControl = "no-store";
         (int clampedPage, int clampedPageSize) = PagingHelper.Clamp(page, pageSize);
 
         IQueryable<Customer> query = _repo._Customer.Query();
+        query = Shop.Api.Adapters.MerchantCustomerListFilter.Apply(query, search, marketingConsent);
 
         // Count before paging so the admin list keeps a stable total.
         int totalCount = await query.CountAsync();

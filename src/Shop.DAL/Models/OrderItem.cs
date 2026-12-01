@@ -29,6 +29,10 @@ public class OrderItem
 
     /// <summary>Unit price captured at purchase time.</summary>
     public decimal UnitPrice { get; set; }
+    /// <summary>Private historical cost frozen at the first stock-consuming transition.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public decimal? UnitCostSnapshot { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? CostCurrencySnapshot { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public DateTime? CostCapturedAtUtc { get; set; }
 
     /// <summary>Quantity purchased.</summary>
     public int Quantity { get; set; }

@@ -1,12 +1,12 @@
-<h1 class="merchant-title">{{ 'Products' | t }}</h1>
+<header class="list-heading"><div><h1 class="merchant-title">{{ 'Products' | t }}</h1><p class="muted">{{ 'Find products, review stock and manage your catalog.' | t }}</p></div><div class="filter-actions"><button type="button" class="btn btn-outline" (click)="refresh()" [disabled]="loading || bulkSaving">{{ 'Refresh' | t }}</button><button *ngIf="access.can('catalog.manage')" type="button" class="btn btn-primary" (click)="startCreate()" [disabled]="uploading || saving">{{ 'Add product' | t }}</button></div></header>
 
 <div class="loading" *ngIf="loading">{{ 'Loading…' | t }}</div>
-<div class="alert alert-error" *ngIf="error">{{ (error) | t }}</div>
+<div class="alert alert-error" *ngIf="error" role="alert">{{ (error) | t }} <button type="button" *ngIf="listError" class="btn btn-outline btn-sm" (click)="refresh()" [disabled]="loading">{{ 'Try again' | t }}</button></div>
 <div class="alert alert-info" *ngIf="savedNotice" role="status">{{ (savedNotice) | t }}</div>
 
 <!-- Create / edit form -->
-<div class="card form-card">
-  <h3>{{ (editing ? 'Edit product' : 'Add product') | t }}</h3>
+<div class="card form-card" *ngIf="formOpen && access.can('catalog.manage')">
+  <h3 #editorHeading tabindex="-1">{{ (editing ? 'Edit product' : 'Add product') | t }}</h3>
   <div class="form-grid">
     <div class="field"><label>{{ 'Name' | t }}</label><input name="name" [(ngModel)]="form.name" /></div>
     <div class="field"><label>{{ 'Brand' | t }}</label><input name="brand" [(ngModel)]="form.brand" /></div>
@@ -99,30 +99,46 @@
   </div>
 
   <div class="form-actions">
+    <label class="stock-reason">{{ 'Stock change reason (optional)' | t }}<input name="stockChangeReason" maxlength="500" [(ngModel)]="form.stockChangeReason" [placeholder]="'For example: new delivery or stock count correction' | t" /></label>
     <button class="btn btn-primary" [disabled]="uploading || saving" (click)="save()">{{ (saving ? 'Saving…' : (uploading ? 'Uploading images…' : (editing ? 'Update' : 'Create'))) | t }}</button>
-    <button class="btn btn-outline" [disabled]="uploading" *ngIf="editing" (click)="startCreate()">{{ 'Cancel' | t }}</button>
+    <button class="btn btn-outline" [disabled]="uploading || saving" (click)="formOpen=false">{{ 'Close editor' | t }}</button>
   </div>
 </div>
 
-<!-- Bulk price update -->
-<div class="card bulk-card">
-  <h3>{{ 'Bulk price update' | t }}</h3>
-  <p class="muted small">{{ 'Tick products below, set a price, and apply.' | t }}</p>
+<a *ngIf="access.can('catalog.manage')" class="btn btn-outline" routerLink="/merchant/products/import">{{ 'Import products' | t }}</a>
+<section class="card product-tools" *ngIf="!loading&&!listError"><div><h2>{{ 'Product tools' | t }}</h2><p class="muted small">{{ 'CSV export includes filtered products and all their sizes/colors. Private costs are excluded.' | t }}</p></div><div class="filter-actions"><button type="button" class="btn btn-outline" (click)="exportCatalog()" [disabled]="!filteredProducts.length||bulkSaving">{{ 'Export filtered products' | t }} ({{ filteredProducts.length }})</button><button type="button" class="btn btn-outline" (click)="exportCatalog(true)" [disabled]="!selectedCount||bulkSaving">{{ 'Export selected products' | t }} ({{ selectedCount }})</button></div></section>
+
+<!-- Bulk update: existing API, visible selection only. -->
+<div class="card bulk-card" *ngIf="selectedCount && access.can('catalog.manage')">
+  <h3>{{ 'Bulk product tools' | t }}</h3>
+  <p class="muted small">{{ 'Selected on this page' | t }}: {{ selectedCount }} · {{ 'Selections clear when filters or pages change.' | t }}</p>
   <div class="bulk-row">
-    <input type="number" [attr.placeholder]="'New price' | t" [(ngModel)]="bulkPrice" name="bulkPrice" />
-    <button class="btn btn-secondary" (click)="applyBulk()">{{ 'Apply to selected' | t }}</button>
+    <select name="bulkAction" [(ngModel)]="bulkAction" [disabled]="bulkSaving" [attr.aria-label]="'Bulk action' | t"><option value="price">{{ 'Change base price' | t }}</option><option value="activate">{{ 'Activate products' | t }}</option><option value="deactivate">{{ 'Hide products' | t }}</option></select>
+    <input *ngIf="bulkAction==='price'" type="number" min="0" [attr.aria-label]="'New price' | t" [attr.placeholder]="'New price' | t" [(ngModel)]="bulkPrice" name="bulkPrice" [disabled]="bulkSaving" />
+    <button class="btn btn-secondary" (click)="applyBulk()" [disabled]="bulkSaving || loading || saving || uploading || (bulkAction==='price'&&(bulkPrice===null||bulkPrice<0))">{{ (bulkSaving ? 'Saving…' : 'Apply to selected') | t }}</button>
+    <button type="button" class="btn btn-outline" (click)="selectedIds={}" [disabled]="bulkSaving">{{ 'Clear selection' | t }}</button>
   </div>
+  <p class="muted small">{{ 'Base price changes do not change size/color prices. Hide or activate changes product visibility, while variant flags remain unchanged.' | t }}</p>
 </div>
 
 <!-- Product table -->
-<div class="card">
-  <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Data table'|t" *ngIf="products.length"><table class="data">
+<div class="card list-filters">
+  <label>{{ 'Search products' | t }}<input type="search" name="productSearch" maxlength="100" [(ngModel)]="search" (ngModelChange)="filterChanged()" [placeholder]="'Name, brand or variant SKU' | t" [disabled]="bulkSaving"></label>
+  <label>{{ 'Category' | t }}<select name="categoryFilter" [(ngModel)]="categoryFilter" (ngModelChange)="filterChanged()" [disabled]="bulkSaving"><option [ngValue]="null">{{ 'All categories' | t }}</option><option *ngFor="let category of categories" [ngValue]="category.id">{{ category.name | t }}</option></select></label>
+  <label>{{ 'Active' | t }}<select name="activeFilter" [(ngModel)]="activeFilter" (ngModelChange)="filterChanged()" [disabled]="bulkSaving"><option value="">{{ 'All products' | t }}</option><option value="active">{{ 'Active' | t }}</option><option value="inactive">{{ 'Inactive' | t }}</option></select></label>
+  <label>{{ 'Stock' | t }}<select name="stockFilter" [(ngModel)]="stockFilter" (ngModelChange)="filterChanged()" [disabled]="bulkSaving"><option value="">{{ 'All stock levels' | t }}</option><option value="available">{{ 'In stock' | t }}</option><option value="empty">{{ 'Out of stock' | t }}</option></select></label>
+  <label>{{ 'Sort by' | t }}<select name="sort" [(ngModel)]="sort" (ngModelChange)="filterChanged()" [disabled]="bulkSaving"><option value="newest">{{ 'Newest first' | t }}</option><option value="name">{{ 'Name' | t }}</option><option value="stock">{{ 'Lowest stock first' | t }}</option></select></label>
+  <button type="button" class="btn btn-outline" (click)="clearFilters()" [disabled]="bulkSaving">{{ 'Clear filters' | t }}</button>
+</div>
+<div class="card" *ngIf="!loading && !listError">
+  <div class="list-toolbar"><strong>{{ 'Products' | t }} <span class="count-badge">{{ filteredProducts.length }}</span></strong><label>{{ 'Results per page' | t }} <select [(ngModel)]="pageSize" (ngModelChange)="filterChanged()" [disabled]="bulkSaving"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label></div>
+  <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Products'|t" *ngIf="pagedProducts.length"><table class="data">
     <thead>
       <tr><th></th><th>{{ 'Name' | t }}</th><th>{{ 'Brand' | t }}</th><th>{{ 'Price' | t }}</th><th>{{ 'Category' | t }}</th><th>{{ 'Variants' | t }}</th><th>{{ 'Stock' | t }}</th><th>{{ 'Active' | t }}</th><th></th></tr>
     </thead>
     <tbody>
-      <tr *ngFor="let p of products">
-        <td><input type="checkbox" [(ngModel)]="selectedIds[p.id]" [name]="'sel' + p.id" /></td>
+      <tr *ngFor="let p of pagedProducts">
+        <td><input *ngIf="access.can('catalog.manage')" type="checkbox" [(ngModel)]="selectedIds[p.id]" [name]="'sel' + p.id" [attr.aria-label]="('Select product' | t) + ' ' + p.name" [disabled]="bulkSaving" /></td>
         <td>{{ (p.name) | t }}</td>
         <td>{{ (p.brand) | t }}</td>
         <td>{{ (p.basePrice | storeCurrency) | t }}</td>
@@ -131,11 +147,15 @@
         <td>{{ (stockLabel(p)) | t }}</td>
         <td><span class="badge" [class.badge-ok]="p.isActive" [class.badge-muted]="!p.isActive">{{ (p.isActive ? 'Yes' : 'No') | t }}</span></td>
         <td class="actions">
-          <button class="btn btn-outline btn-sm" (click)="startEdit(p)">{{ 'Edit' | t }}</button>
-          <button class="btn btn-danger btn-sm" (click)="remove(p)">{{ 'Delete' | t }}</button>
+          <a class="btn btn-outline btn-sm" routerLink="/merchant/inventory-movements" [queryParams]="{productId:p.id}">{{ 'Inventory movements' | t }}</a>
+          <a *ngIf="access.can('costs.view')" class="btn btn-outline btn-sm" routerLink="/merchant/costs" [queryParams]="{productId:p.id}">{{ 'Product costs' | t }}</a>
+          <button *ngIf="access.can('catalog.manage')" class="btn btn-outline btn-sm" (click)="startEdit(p)" [disabled]="bulkSaving || saving || uploading">{{ 'Edit' | t }}</button>
+          <button *ngIf="access.can('catalog.manage')" type="button" class="btn btn-outline btn-sm" (click)="duplicate(p)" [disabled]="loading||bulkSaving||saving||uploading">{{ 'Duplicate as draft' | t }}</button>
+          <button *ngIf="access.can('catalog.manage')" class="btn btn-danger btn-sm" (click)="remove(p)" [disabled]="bulkSaving || saving || uploading">{{ 'Delete' | t }}</button>
         </td>
       </tr>
     </tbody>
   </table></div>
-  <p class="muted" *ngIf="!products.length && !loading">{{ 'No products.' | t }}</p>
+  <div class="list-empty" *ngIf="!pagedProducts.length"><h2>{{ (products.length ? 'No products match these filters.' : 'No products.') | t }}</h2><p class="muted">{{ (products.length ? 'Try another search or clear the filters.' : 'Add your first product to start building your catalog.') | t }}</p><button type="button" class="btn btn-outline" *ngIf="products.length" (click)="clearFilters()">{{ 'Clear filters' | t }}</button></div>
+  <nav class="pagination" *ngIf="filteredProducts.length" [attr.aria-label]="'Product pages' | t"><span>{{ 'Showing' | t }} {{ firstResult }}–{{ lastResult }} {{ 'of' | t }} {{ filteredProducts.length }}</span><div><button type="button" class="btn btn-outline btn-sm" (click)="goToPage(page-1)" [disabled]="page<=1 || bulkSaving">{{ 'Previous' | t }}</button><span>{{ 'Page' | t }} {{ page }} / {{ totalPages }}</span><button type="button" class="btn btn-outline btn-sm" (click)="goToPage(page+1)" [disabled]="page>=totalPages || bulkSaving">{{ 'Next' | t }}</button></div></nav>
 </div>

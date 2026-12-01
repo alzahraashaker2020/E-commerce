@@ -10,12 +10,17 @@ namespace Shop.Api.Controllers.Merchant;
 public sealed class MerchantStorefrontController:ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Get([FromServices]StorefrontContent content)=>Ok(ApiResponse<object>.Ok(await content.ReadAsync()));
+    public async Task<IActionResult> Get([FromServices]StorefrontContent content){Response.Headers.CacheControl="no-store";return Ok(ApiResponse<object>.Ok(await content.ReadAsync()));}
+    [HttpGet("editor-options")]
+    public async Task<IActionResult> EditorOptions([FromServices]ShopContext db){
+        Response.Headers.CacheControl="no-store";
+        return Ok(ApiResponse<object>.Ok(new{Categories=await db.Categories.AsNoTracking().OrderBy(c=>c.Name).Select(c=>new{c.Id,c.Name}).ToListAsync(),Products=await db.Products.AsNoTracking().OrderBy(c=>c.Name).Select(c=>new{c.Id,c.Name}).ToListAsync()}));
+    }
     [HttpGet("translation-sources")]
     public async Task<IActionResult> TranslationSources([FromServices]StorefrontContent content)=>Ok(ApiResponse<object>.Ok(await content.TranslationSourcesAsync()));
     [HttpPut]
     public async Task<IActionResult> Save(StorefrontContent.Document document,[FromServices]StorefrontContent content)
-    {try{if(!await content.SaveAsync(document))return Conflict(ApiResponse<object>.Fail("Storefront changed. Reload before saving.",409));return Ok(ApiResponse<object>.Ok(document));}catch(InvalidOperationException ex){return BadRequest(ApiResponse<object>.Fail(ex.Message,400));}}
+    {Response.Headers.CacheControl="no-store";try{if(!await content.SaveAsync(document))return Conflict(ApiResponse<object>.Fail("Storefront changed. Reload before saving.",409));return Ok(ApiResponse<object>.Ok(document));}catch(InvalidOperationException ex){return BadRequest(ApiResponse<object>.Fail(ex.Message,400));}}
     [HttpGet("subscribers")]
     public async Task<IActionResult> Subscribers([FromServices]ShopContext db)
     {

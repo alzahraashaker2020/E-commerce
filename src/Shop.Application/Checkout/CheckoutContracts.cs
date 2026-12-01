@@ -2,6 +2,7 @@ namespace Shop.Application.Checkout;
 
 public class CheckoutInput
 {
+    public string? PromotionVisitor {get;set;}
     public Guid? IdempotencyKey { get; set; }
     public int AreaId { get; set; }
     public decimal? ExpectedTotal { get; set; }
@@ -82,6 +83,7 @@ public class QuoteSnapshot
 }
 public class QuoteInput
 {
+    public int? CustomerId {get;set;}
     public int AreaId { get; set; }
     public List<CheckoutLine> Lines { get; set; } = new();
     public string? DiscountCode { get; set; }

@@ -1,5 +1,11 @@
 <h1 class="merchant-title">{{ 'Sales Overview' | t }}</h1>
-<nav class="card" [attr.aria-label]="'Store management' | t" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
+<app-merchant-setup></app-merchant-setup>
+<section class="quick-access" [attr.aria-label]="'Quick access' | t">
+  <a *ngIf="access.can('orders.view')" routerLink="/merchant/orders"><span aria-hidden="true">↗</span><strong>{{ 'Open orders' | t }}</strong><small>{{ 'Review orders, prepare shipments and follow up on delivery.' | t }}</small></a>
+  <a *ngIf="access.can('catalog.view')" routerLink="/merchant/products"><span aria-hidden="true">＋</span><strong>{{ 'Manage products' | t }}</strong><small>{{ 'Products & inventory' | t }}</small></a>
+  <a *ngIf="runtime.hasFeature('StorefrontDesign') && access.can('design.manage')" routerLink="/merchant/storefront"><span aria-hidden="true">◇</span><strong>{{ 'Customize your store' | t }}</strong><small>{{ 'Storefront & design' | t }}</small></a>
+</section>
+<nav *ngIf="access.can('settings.manage')" class="card" [attr.aria-label]="'Store management' | t" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
   <a routerLink="/merchant/colors">{{ 'Manage colors' | t }}</a>
   <a routerLink="/merchant/sizes">{{ 'Manage sizes' | t }}</a>
   <a routerLink="/merchant/currencies">{{ 'Manage currencies' | t }}</a>

@@ -46,17 +46,30 @@ public class MerchantOrdersController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ApiResponse<PagedResultVM<MerchantOrderListItemVM>>>> GetOrders(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 12)
+        [FromQuery] int pageSize = 12,
+        [FromQuery] string? search = null,
+        [FromQuery] int? statusId = null,
+        [FromQuery] PaymentStatus? paymentStatus = null,
+        [FromQuery] DateTime? fromDate = null,
+        [FromQuery] DateTime? toDate = null)
     {
+        if (search?.Length > 100 || statusId is <= 0 ||
+            (paymentStatus.HasValue && !Enum.IsDefined(typeof(PaymentStatus), paymentStatus.Value)) ||
+            (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date) ||
+            toDate?.Date == DateTime.MaxValue.Date)
+            return BadRequest(ApiResponse<PagedResultVM<MerchantOrderListItemVM>>.Fail("Invalid order filters.", 400));
+
         (int clampedPage, int clampedPageSize) = PagingHelper.Clamp(page, pageSize);
 
         IQueryable<Order> query = _repo._Order.Query().Include(o => o.Customer).Include(o => o.StatusDefinition);
+        query = Shop.Api.Adapters.MerchantOrderListFilter.Apply(query, search, statusId, paymentStatus, fromDate, toDate);
 
         // Count before paging so the admin list keeps a stable total.
         int totalCount = await query.CountAsync();
 
         List<Order> orders = await query
             .OrderByDescending(o => o.PlacedAt)
+            .ThenByDescending(o => o.Id)
             .Skip((clampedPage - 1) * clampedPageSize)
             .Take(clampedPageSize)
             .ToListAsync();
@@ -70,6 +83,17 @@ public class MerchantOrdersController : ControllerBase
         };
 
         return Ok(ApiResponse<PagedResultVM<MerchantOrderListItemVM>>.Ok(result));
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<ApiResponse<Shop.Api.Contracts.Merchant.OrderDetailsResponse>>> GetDetails(int id,
+        [FromServices] Shop.Api.Adapters.MerchantOrderDetailsReader reader)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var result = await reader.ReadAsync(id, HttpContext.RequestAborted);
+        return result is null
+            ? NotFound(ApiResponse<Shop.Api.Contracts.Merchant.OrderDetailsResponse>.Fail("Order not found", 404))
+            : Ok(ApiResponse<Shop.Api.Contracts.Merchant.OrderDetailsResponse>.Ok(result));
     }
 
     /// <summary>

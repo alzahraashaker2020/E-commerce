@@ -17,6 +17,21 @@ public static class DataRegistration
         // The platform registry has its own explicit provider/connection configuration.
         services.AddDbContext<PlatformContext>(o => PlatformDatabase.Configure(o, config, environment.ContentRootPath));
         services.AddScoped<StoreScope>();
+        services.AddScoped<Shop.Infrastructure.Users.PlatformUsersReader>();
+        services.AddScoped<Shop.Infrastructure.Marketing.MarketingService>();
+        services.AddScoped<Shop.Infrastructure.Marketing.GrowthStore>();
+        services.AddScoped<Shop.Infrastructure.Marketing.PromotionService>();
+        services.AddScoped<Shop.Application.Checkout.ICheckoutPromotions>(sp=>sp.GetRequiredService<Shop.Infrastructure.Marketing.PromotionService>());
+        services.AddScoped<Shop.Infrastructure.Marketing.StaffInvitationService>();
+        services.AddScoped<Shop.Infrastructure.Customers.CustomerProfileService>();
+        services.AddScoped<Shop.Infrastructure.Catalog.CatalogImporter>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<Shop.Application.Inventory.IInventoryActor, Shop.Api.Adapters.InventoryActor>();
+        services.AddScoped<Shop.Api.Security.MerchantAccess>();
+        services.AddScoped<Shop.Api.Security.MerchantPermissionFilter>();
+        services.AddScoped<Shop.Infrastructure.Costing.ProductCostService>();
+        services.AddScoped<Shop.Infrastructure.Costing.ProfitabilityReader>();
+        services.AddScoped<Shop.Api.Adapters.MerchantOrderDetailsReader>();
         services.AddScoped<StorefrontContent>();
         services.AddSingleton<Shop.Api.Operations.OperationJournal>();
         services.AddSingleton<Shop.Api.Operations.StoreBackups>();
@@ -48,6 +63,8 @@ public static class DataRegistration
         services.AddScoped<IRepoWrapper, RepoWrapper>();
         services.AddScoped<Shop.Application.Orders.IOrderFulfillmentStore, Shop.Infrastructure.Orders.EfOrderFulfillmentStore>();
         services.AddScoped<Shop.Application.Orders.OrderFulfillmentService>();
+        services.AddScoped<Shop.Application.Orders.IOrderShippingService,Shop.Infrastructure.Orders.OrderShippingService>();
+        services.AddScoped<Shop.Application.Orders.ICarrierDispatchService,Shop.Infrastructure.Orders.CarrierDispatchService>();
         services.AddScoped<Shop.Application.Checkout.ICheckoutStore, Shop.Infrastructure.Checkout.EfCheckoutStore>();
         services.AddScoped<Shop.Application.Checkout.ICheckoutBoundary, Shop.Api.Adapters.CheckoutBoundary>();
         services.AddScoped<Shop.Application.Checkout.CheckoutService>();

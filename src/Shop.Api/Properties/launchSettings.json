@@ -1,5 +1,12 @@
 {
   "profiles": {
+    "Shop Full UI": {
+      "commandName": "Executable",
+      "executablePath": "powershell.exe",
+      "commandLineArgs": "-NoProfile -ExecutionPolicy Bypass -File \"$(ProjectDir)..\\..\\scripts\\start-local.ps1\"",
+      "workingDirectory": "$(ProjectDir)",
+      "launchBrowser": false
+    },
     "Shop.Api": {
       "commandName": "Project",
       "launchBrowser": true,
@@ -17,13 +24,6 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
-    },
-    "Shop Full UI": {
-      "commandName": "Executable",
-      "executablePath": "powershell.exe",
-      "commandLineArgs": "-NoProfile -ExecutionPolicy Bypass -File \"../../scripts/start-local.ps1\"",
-      "workingDirectory": "$(ProjectDir)",
-      "launchBrowser": false
     }
   },
   "iisSettings": {

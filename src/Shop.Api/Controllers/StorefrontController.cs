@@ -12,6 +12,12 @@ namespace Shop.Api.Controllers;
 [ApiController,Route("api/storefront")]
 public sealed class StorefrontController:ControllerBase
 {
+    [HttpGet("pages/{slug}")]
+    public async Task<IActionResult> Page(string slug,[FromServices]StorefrontContent content){
+        Response.Headers.CacheControl="no-cache";
+        var page=(await content.ReadAsync()).Pages.SingleOrDefault(p=>p.IsPublished&&p.Slug==slug);
+        return page is null?NotFound(ApiResponse<object>.Fail("This store page is not available.",404)):Ok(ApiResponse<object>.Ok(new{page.Slug,page.Title,page.Body}));
+    }
     [HttpGet]
     public async Task<IActionResult> Get([FromServices]StorefrontContent content){Response.Headers["Cache-Control"]="no-cache";var doc=await content.PublicAsync();if(!PlanFeatures.Allows(HttpContext.RequestServices.GetRequiredService<DeploymentProfile>(),HttpContext.RequestServices.GetRequiredService<StoreScope>(),"Newsletter"))doc.NewsletterEnabled=false;return Ok(ApiResponse<object>.Ok(doc));}
     [HttpGet("products")]

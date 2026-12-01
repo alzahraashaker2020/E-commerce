@@ -1,5 +1,6 @@
+import { RuntimeService } from '../../../core/services/runtime.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,15 +19,18 @@ import { AccountService } from '../../../core/services/account.service';
   styleUrl: './login.component.css'
 })
 export class LoginComponent {
+  readonly runtime=inject(RuntimeService);
   email = '';
   password = '';
   submitting = false;
   error: string | null = null;
+  showPassword=false;
 
   constructor(private account: AccountService, private router: Router, private route: ActivatedRoute) {}
 
   /** Local email/password login. */
   login(): void {
+    if(this.submitting||!this.email.trim()||!this.password)return;
     this.submitting = true;
     this.error = null;
     this.account.login({ email: this.email.trim(), password: this.password }).subscribe({

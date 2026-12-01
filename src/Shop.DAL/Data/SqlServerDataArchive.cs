@@ -70,9 +70,22 @@ public static class SqlServerDataArchive
             using(var cmd=new SqlCommand($"SELECT TOP(0) * FROM {Q(schema)}.{Q(table.Name)}",db,tx))
             using(var reader=await cmd.ExecuteReaderAsync(ct))
                 for(int i=0;i<reader.FieldCount;i++)data.Columns.Add(reader.GetName(i),reader.GetFieldType(i));
-            if(data.Columns.Count!=table.Columns.Length||table.Columns.Any(c=>!data.Columns.Contains(c)))throw new InvalidOperationException("Archive columns do not match target model.");
+            if(table.Columns.Distinct(StringComparer.Ordinal).Count()!=table.Columns.Length||table.Columns.Any(c=>!data.Columns.Contains(c)))throw new InvalidOperationException("Archive columns do not match target model.");
+            // Older archives predate private cost fields. Only these additive fields
+            // may be absent; never infer historical costs from the current catalog.
+            foreach(DataColumn column in data.Columns)
+                if(!table.Columns.Contains(column.ColumnName,StringComparer.Ordinal))
+                {
+                    bool catalog=table.Name is "Products" or "ProductVariants";
+                    bool nullableCost=catalog && column.ColumnName is "UnitCost" or "CostCurrencyCode";
+                    bool nullableSnapshot=table.Name=="OrderItems" && column.ColumnName is "UnitCostSnapshot" or "CostCurrencySnapshot" or "CostCapturedAtUtc";
+                    if(catalog && column.ColumnName=="CostVersion")column.DefaultValue=0;
+                    else if(nullableCost||nullableSnapshot)column.DefaultValue=DBNull.Value;
+                    else throw new InvalidOperationException("Archive columns do not match target model.");
+                }
             foreach(var row in table.Rows)
             {
+                if(row.Length!=table.Columns.Length)throw new InvalidOperationException("Invalid archive row length.");
                 var target=data.NewRow();
                 for(int i=0;i<table.Columns.Length;i++)
                 {

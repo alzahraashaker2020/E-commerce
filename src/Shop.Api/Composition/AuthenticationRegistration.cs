@@ -26,6 +26,13 @@ public static class AuthenticationRegistration
                     {
                         var user = context.Principal!;
                         var platform = context.HttpContext.RequestServices.GetRequiredService<PlatformContext>();
+                        if(context.Request.Path.StartsWithSegments("/api/carrier"))
+                        {
+                            string? carrier=user.FindFirst("carrier_id")?.Value,stamp=user.FindFirst("carrier_stamp")?.Value;
+                            if(!user.IsInRole("Carrier")||user.HasClaim(c=>c.Type=="store_id")||user.IsInRole("PlatformAdmin")||
+                                !await platform.ShippingCompanies.AnyAsync(c=>c.Id==carrier&&c.IsActive&&c.SecurityStamp==stamp))context.Fail("Invalid carrier session");
+                            return;
+                        }
                         if (context.Request.Path.StartsWithSegments("/api/platform"))
                         {
                             if (!user.IsInRole("PlatformAdmin") || user.HasClaim(c => c.Type == "store_id") ||
@@ -41,8 +48,11 @@ public static class AuthenticationRegistration
                         if (user.IsInRole("Merchant"))
                         {
                             var db = context.HttpContext.RequestServices.GetRequiredService<ShopContext>();
-                            if (!int.TryParse(user.FindFirst("actor_id")?.Value, out var id) ||
-                                !await db.AdminUsers.AnyAsync(a => a.Id == id && a.IsActive && (a.Role!.Name == "Merchant" || a.Role.Name == "Admin")))
+                            if (!int.TryParse(user.FindFirst("actor_id")?.Value, out var id)) { context.Fail("Merchant access revoked"); return; }
+                            var account = await db.AdminUsers.AsNoTracking().Include(a => a.Role).Include(a => a.StaffMembership).FirstOrDefaultAsync(a => a.Id == id);
+                            if (account is null || !account.IsActive || account.Role?.Name is not ("Admin" or "Merchant" or "MerchantStaff") ||
+                                (account.Role.Name == "MerchantStaff" && (account.StaffMembership is null ||
+                                user.FindFirst("merchant_staff_stamp")?.Value != account.StaffMembership.SecurityStamp)))
                                 context.Fail("Merchant access revoked");
                         }
                         else if (user.IsInRole("Customer"))

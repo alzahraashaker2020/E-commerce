@@ -1,3 +1,4 @@
+using Shop.TestTools;
 using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -23,11 +24,12 @@ if (args.FirstOrDefault() == "--test-backup")
 if (args.FirstOrDefault() == "--test-fixture")
 {
     string id="matjark_test_"+Guid.NewGuid().ToString("N");
-    string Conn(string suffix)=>new SqlConnectionStringBuilder{DataSource="localhost",InitialCatalog=id+suffix,IntegratedSecurity=true,TrustServerCertificate=true,Pooling=false}.ToString();
+    string Conn(string suffix)=>new SqlConnectionStringBuilder{DataSource="localhost",InitialCatalog=id+suffix,IntegratedSecurity=true,TrustServerCertificate=true,Pooling=false,ConnectTimeout=30,ApplicationName="MatjarkFixturePreparation"}.ToString();
+    await SqlFixturePreparation.RunAsync("localhost",id,args[1],async _=>{
     string connection=Conn("_default");
     using(var db=new ShopContext(new DbContextOptionsBuilder<ShopContext>().UseSqlServer(connection).Options))
     {bool created=await db.Database.EnsureCreatedAsync();SqlServerSchema.Apply(db,created);}
-    await File.WriteAllTextAsync(args[1],JsonSerializer.Serialize(new{Default=connection,Platform=Conn("_platform"),Alpha=Conn("_alpha"),Beta=Conn("_beta")}));
+    await File.WriteAllTextAsync(args[1],JsonSerializer.Serialize(new{Default=connection,Platform=Conn("_platform"),Alpha=Conn("_alpha"),Beta=Conn("_beta")}));});
     return;
 }
 // Explicit offline transfer: only creates NEW target databases, never overwrites a database.

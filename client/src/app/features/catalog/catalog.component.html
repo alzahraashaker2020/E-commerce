@@ -2,18 +2,18 @@
      with a left-aligned headline and a call-to-action. The background image is
      set in CSS (.hero) and falls back to a warm gradient if the asset is
      absent, so the page looks intentional before the real wallpaper is added. -->
-<section class="hero">
-  <div class="hero-overlay">
-    <p class="hero-eyebrow">{{ 'Home Revive' | t }}</p>
-    <h1 class="hero-title">{{ 'Elegant comfort' | t }}<br />{{ 'for every room' | t }}</h1>
-    <p class="hero-sub">{{ 'Finally, a place you can truly call your own.' | t }}</p>
-    <button class="btn btn-primary hero-cta" (click)="scrollToGrid()">{{ 'Shop Now' | t }}</button>
+<section class="hero" [class.has-managed]="!!managedCopy?.banners?.[0]" [style.background-color]="managedCopy?.banners?.[0]?.backgroundColor" [class.has-custom]="!!managedCopy?.banners?.[0]?.imageUrl"><img *ngIf="managedCopy?.banners?.[0]?.imageUrl" class="hero-custom" [src]="managedCopy?.banners?.[0]?.imageUrl|imageUrl" alt="">
+  <div class="hero-overlay" [style.color]="managedCopy?.banners?.[0]?.textColor">
+    <p class="hero-eyebrow">{{(managedCopy?.banners?.[0]?.eyebrow||managedCopy?.introEyebrow||'Home Revive')|t}}</p>
+    <h1 class="hero-title">{{(managedCopy?.banners?.[0]?.title||managedCopy?.introTitle||'Elegant comfort for every room')|t}}</h1>
+    <p class="hero-sub">{{(managedCopy?.banners?.[0]?.subtitle||managedCopy?.brandSubtitle||'Finally, a place you can truly call your own.')|t}}</p>
+    <button class="btn btn-primary hero-cta" (click)="scrollToGrid()">{{(managedCopy?.banners?.[0]?.buttonLabel||'Shop Now')|t}}</button>
   </div>
 </section>
 
 <!-- Top-level category cards. Each links to that category's subcategory
      drill-down page (e.g. "Sofa Styling" → its four subcategories). -->
-<section class="category-cards" *ngIf="topCategories.length">
+<section class="category-cards" *ngIf="topCategories.length&&!managedCopy?.categories?.length">
   <h2 class="section-title">{{ 'Shop by Room' | t }}</h2>
   <div class="cards-grid">
     <a class="cat-card" *ngFor="let c of topCategories" [routerLink]="['/category', c.slug]">
@@ -24,6 +24,12 @@
     </a>
   </div>
 </section>
+
+<section class="category-cards" *ngIf="managedCopy?.categories?.length"><h2>{{managedCopy?.introTitle|t}}</h2><div class="cards-grid"><a class="cat-card" *ngFor="let c of managedCopy?.categories" routerLink="/catalog" [queryParams]="{categoryId:c.categoryId}"><div class="cat-media"><img [src]="c.imageUrl|imageUrl" [alt]="c.label|t"></div><div class="cat-label">{{c.label|t}}</div></a></div></section>
+<section class="category-cards" *ngIf="managedCopy?.ages?.length"><h2>{{managedCopy?.agesTitle|t}}</h2><div class="cards-grid"><a class="cat-card" *ngFor="let c of managedCopy?.ages" routerLink="/catalog" [queryParams]="{categoryId:c.categoryId}"><div class="cat-media"><img [src]="c.imageUrl|imageUrl" [alt]="c.label|t"></div><div class="cat-label">{{c.label|t}}</div></a></div></section>
+<section class="classic-featured" *ngFor="let section of managedCopy?.sections"><div class="filter-head spread"><div><small>{{section.eyebrow|t}}</small><h2>{{section.title|t}}</h2><p>{{section.subtitle|t}}</p></div><a routerLink="/catalog" [queryParams]="{categoryId:section.categoryId}">{{'Shop collection'|t}} ↗</a></div><div class="classic-shelf"><app-kids-product-card *ngFor="let product of storefront.sectionProducts(section)" [product]="product"></app-kids-product-card></div></section>
+<a class="classic-extra-banner" *ngIf="managedCopy?.banners?.[1] as b" routerLink="/catalog" [queryParams]="{categoryId:b.categoryId}" [style.background]="b.backgroundColor" [style.color]="b.textColor"><img [src]="b.imageUrl|imageUrl" alt=""><div><h2>{{b.title|t}}</h2><p>{{b.subtitle|t}}</p><strong>{{b.buttonLabel|t}} ↗</strong></div></a>
+<section class="classic-benefits" *ngIf="managedCopy?.benefits?.length"><article *ngFor="let b of managedCopy?.benefits"><strong>{{b.title|t}}</strong><p>{{b.subtitle|t}}</p></article></section>
 
 <!-- Category filter + product grid -->
 <section class="filters" id="catalog-grid">
@@ -68,7 +74,7 @@
       <h3 class="product-name">{{ (p.name) | t }}</h3>
       <div class="spread">
         <span class="price">{{ (p.basePrice | storeCurrency) | t }}</span>
-        <button *ngIf="runtime.commerceEnabled" class="btn btn-secondary btn-sm" (click)="quickAdd(p, $event)">{{ 'Add' | t }}</button>
+        <button *ngIf="runtime.commerceEnabled" class="btn btn-secondary btn-sm" [disabled]="!p.isActive || (!p.hasVariants && p.stockQuantity <= 0)" (click)="quickAdd(p, $event)">{{ (p.hasVariants ? 'Choose options' : 'Add') | t }}</button>
       </div>
     </div>
   </article>

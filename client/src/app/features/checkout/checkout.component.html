@@ -89,7 +89,7 @@
   <aside class="summary card">
     <h3>{{ 'Order summary' | t }}</h3>
     <div class="sum-line" *ngFor="let line of cart.lines">
-      <span>{{ (line.productName) | t }} × {{ (line.quantity) | t }}</span>
+      <span><a [routerLink]="['/product', line.productId]" [queryParams]="{ cartVariant: line.variantId ?? 'none' }">{{ (line.productName) | t }}</a> × {{ (line.quantity) | t }}</span>
       <span class="price">{{ (line.lineTotal | storeCurrency) | t }}</span>
     </div>
     <hr />

@@ -1,3 +1,5 @@
+import {StorefrontService} from '../../core/services/storefront.service';
+import {KidsProductCardComponent} from '../kids/kids-product-card.component';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -26,11 +28,12 @@ import { RuntimeService } from '../../core/services/runtime.service';
 @Component({
   selector: 'app-catalog',
   standalone: true,
-  imports: [TranslatePipe,CommonModule, RouterLink, StoreCurrencyPipe, ImageUrlPipe],
+  imports: [KidsProductCardComponent,TranslatePipe,CommonModule, RouterLink, StoreCurrencyPipe, ImageUrlPipe],
   templateUrl: './catalog.component.html',
   styleUrl: './catalog.component.css'
 })
 export class CatalogComponent implements OnInit {
+  get managedCopy(){return this.storefront.content?.version?this.storefront.content:null;}
   /** Top-level categories (for the home cards). */
   topCategories: Category[] = [];
   /** Flat category list (for the filter chips). */
@@ -49,7 +52,7 @@ export class CatalogComponent implements OnInit {
     private state: CatalogStateService,
     private route: ActivatedRoute,
     private router: Router,
-    public runtime:RuntimeService
+    public runtime:RuntimeService,public storefront:StorefrontService
   ) {}
 
   ngOnInit(): void {
@@ -142,6 +145,11 @@ export class CatalogComponent implements OnInit {
   /** Adds a product to the cart directly from the grid. */
   quickAdd(product: ProductListItem, event: Event): void {
     event.stopPropagation();
+    if (product.hasVariants) {
+      this.openProduct(product.id);
+      return;
+    }
+    if (!product.isActive || product.stockQuantity <= 0) return;
     this.cart.add(product.id, 1, null);
   }
 

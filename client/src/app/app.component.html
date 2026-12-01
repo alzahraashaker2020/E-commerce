@@ -1,16 +1,16 @@
-<app-language-switch class="global-language" *ngIf="!useKidsShell&&!isPublicPlatform&&!isManagementPage"></app-language-switch>
+<app-language-switch class="global-language" *ngIf="!useKidsShell&&!isPublicPlatform&&!isManagementPage&&!isAccessPage"></app-language-switch>
 <p *ngIf="runtime.error" class="alert alert-error" role="alert">{{ (runtime.error) | t }}</p>
 <!-- Storefront shell: announcement bar + navigation + routed content.
      Layout and colours mirror the reference site's navbar (terracotta
      announcement bar, blush nav row, centered wordmark), reorganised for
      clarity. -->
-<app-management-shell *ngIf="isManagementPage" [platform]="isPlatformManagement"><router-outlet></router-outlet></app-management-shell>
-<app-kids-shell *ngIf="useKidsShell"><router-outlet></router-outlet></app-kids-shell>
-<ng-container *ngIf="!useKidsShell && storefront.loaded && !isManagementPage">
-<header class="access-header" *ngIf="isAccessPage"><a [routerLink]="runtime.isPlatformHost?'/platform/home':'/'">◆ {{ runtime.isPlatformHost?('Matjark'|t):storeName }}</a><nav><a routerLink="/register">{{ 'Choose your account'|t }}</a><a routerLink="/platform/home" *ngIf="runtime.saasEnabled">{{ 'About the platform'|t }}</a></nav></header>
+<app-management-shell *ngIf="isManagementPage" [platform]="isPlatformManagement" [carrier]="isCarrierPage"><router-outlet></router-outlet></app-management-shell>
+<app-kids-shell *ngIf="useKidsShell" [class.theme-atelier]="storefront.content?.theme==='atelier'" [class.theme-boutique]="storefront.content?.theme==='boutique'" [ngStyle]="storefront.themeStyles"><router-outlet></router-outlet></app-kids-shell>
+<div class="store-surface" [class.access-surface]="isAccessPage" [class.public-store]="!isPlatform&&!isAccessPage" *ngIf="!useKidsShell && storefront.loaded && !isManagementPage" [ngStyle]="isPlatform||isAccessPage?null:storefront.themeStyles">
+<header class="access-header" *ngIf="isAccessPage"><a class="access-brand" [routerLink]="runtime.isPlatformHost?'/platform/home':'/'"><span class="access-mark" dir="ltr">m.</span><strong>{{runtime.isPlatformHost?('Matjark'|t):storeName}}<small>{{'Your next chapter starts here.'|t}}</small></strong></a><nav [attr.aria-label]="'Account navigation'|t"><a routerLink="/register">{{'Choose your account'|t}}</a><a routerLink="/platform/home" *ngIf="runtime.saasEnabled">{{'About the platform'|t}}</a><app-language-switch></app-language-switch></nav></header>
 <header class="site-header" *ngIf="!isPlatform&&!isAccessPage">
   <!-- Top announcement strip (terracotta brand colour) -->
-  <div class="announcement">{{ 'Protect your home without compromising on elegance' | t }}</div>
+  <div class="announcement" *ngIf="storefront.content?.announcement">{{storefront.content?.announcement|t}}</div>
 
   <!-- Main navigation row (blush background) -->
   <div class="nav-bar">
@@ -22,7 +22,7 @@
       </nav>
 
       <a class="brand" routerLink="/catalog" [attr.aria-label]="(storeName + ' home') | t">
-        <span class="brand-mark">◆</span> {{ (storeName) | t }}
+        <img class="store-logo" *ngIf="storefront.content?.logoUrl;else brandMark" [src]="storefront.content?.logoUrl|imageUrl" alt=""><ng-template #brandMark><span class="brand-mark">◆</span></ng-template> {{ (storefront.content?.brandName||storeName) | t }}
       </a>
 
       <div class="nav-actions">
@@ -38,6 +38,7 @@
     </div>
   </div>
 
+  <nav class="classic-config-nav" *ngIf="storefront.content?.navigation?.length||storefront.headerPages.length"><a *ngFor="let link of storefront.content?.navigation" routerLink="/catalog" [queryParams]="{categoryId:link.categoryId}">{{link.label|t}}</a><a *ngFor="let page of storefront.headerPages" [routerLink]="['/pages',page.slug]">{{page.title|t}}</a></nav><div class="classic-promotion-strip" *ngIf="storefront.content?.promotions?.length"><a *ngFor="let link of storefront.content?.promotions" routerLink="/catalog" [queryParams]="{categoryId:link.categoryId}"><strong>{{link.label|t}}</strong><small>{{link.subtitle|t}}</small></a></div>
   <div class="demo-banner">{{ 'Demonstration storefront — sample data, no real transactions' | t }}</div>
 </header>
 
@@ -49,14 +50,16 @@
      version from the reference site), using the terracotta brand color. -->
 <footer class="site-footer" *ngIf="!isPlatform&&!isAccessPage">
   <div class="container footer-inner">
-    <span class="footer-brand">◆ {{ (storeName) | t }}</span>
+    <span class="footer-brand">◆ {{ (storefront.content?.brandName||storeName) | t }}</span>
     <nav class="footer-links">
-      <a routerLink="/catalog">{{ 'Shop' | t }}</a>
+      <a routerLink="/catalog">{{ 'Shop' | t }}</a><a *ngFor="let page of storefront.footerPages" [routerLink]="['/pages',page.slug]">{{page.title|t}}</a>
       <a *ngIf="runtime.commerceEnabled" routerLink="/track">{{ 'Track order' | t }}</a>
       <a routerLink="/merchant">{{ 'Merchant' | t }}</a>
       <a *ngIf="runtime.saasEnabled" routerLink="/platform">{{ 'Platform' | t }}</a>
     </nav>
-    <span class="footer-note">{{ 'Demo · Angular · ASP.NET Core · PostgreSQL' | t }}</span>
+    <div class="public-contact"><span>{{storefront.content?.supportAddress|t}}</span><span>{{storefront.content?.supportPhone}}</span><a *ngIf="storefront.content?.supportEmail" [href]="'mailto:'+storefront.content?.supportEmail">{{storefront.content?.supportEmail}}</a><a *ngIf="storefront.content?.instagramUrl" [href]="storefront.content?.instagramUrl" target="_blank" rel="noopener noreferrer">Instagram</a><a *ngIf="storefront.content?.facebookUrl" [href]="storefront.content?.facebookUrl" target="_blank" rel="noopener noreferrer">Facebook</a><a *ngIf="storefront.content?.whatsAppNumber" [href]="'https://wa.me/'+storefront.content?.whatsAppNumber" target="_blank" rel="noopener noreferrer">WhatsApp</a></div><span class="footer-note">{{storefront.content?.footerText|t}}</span>
   </div>
 </footer>
-</ng-container>
+</div>
+
+<app-offer-popup [ngStyle]="storefront.themeStyles" *ngIf="!isPlatform&&!isAccessPage&&!isManagementPage&&runtime.commerceEnabled&&routerForOffers"></app-offer-popup>

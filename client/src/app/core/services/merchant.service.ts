@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
+import { PagedResult } from '../models/api.models';
+
+export interface MerchantCustomerRow { id: number; fullName: string; email: string; phone: string | null; marketingConsent: boolean; }
 
 /**
  * Merchant data access for the JWT-protected api/merchant/* endpoints. The auth
@@ -90,8 +93,8 @@ export class MerchantService {
   }
 
   // --- Orders (returns a paged result: { items, totalCount, page, pageSize }) ---
-  getOrders(page = 1, pageSize = 50): Observable<any> {
-    return this.api.get<any>('merchant/orders', { page, pageSize });
+  getOrders(page = 1, pageSize = 50, filters?: { search?: string; statusId?: number | null; paymentStatus?: string; fromDate?: string; toDate?: string }): Observable<any> {
+    return this.api.get<any>('merchant/orders', { page, pageSize, ...filters });
   }
   updateOrderStatus(id: number, status: string): Observable<any> {
     return this.api.put<any>(`merchant/orders/${id}/status`, { status });
@@ -109,7 +112,7 @@ export class MerchantService {
   }
 
   // --- Customers ---
-  getCustomers(): Observable<any[]> {
-    return this.api.get<any[]>('merchant/customers');
+  getCustomers(page = 1, pageSize = 20, filters: { search?: string; marketingConsent?: boolean } = {}): Observable<PagedResult<MerchantCustomerRow>> {
+    return this.api.get<PagedResult<MerchantCustomerRow>>('merchant/customers', { page, pageSize, ...filters });
   }
 }
